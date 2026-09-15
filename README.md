@@ -1,4 +1,4 @@
-# docon
+# DocOn
 
 A new Flutter project.
 
