@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react';
+import { SuperDoc } from 'superdoc';
+import { superdocFonts } from '@superdoc/fonts';
+import 'superdoc/style.css';
+import { Doc, saveDoc } from './storage';
+
+export default function Editor({ initial, onClose }: { initial: Doc; onClose: () => void }) {
+  const page = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
+  const sd = useRef<SuperDoc | null>(null), doc = useRef(initial), edits = useRef(0);
+  const [ready, setReady] = useState(false), [dirty, setDirty] = useState(false);
+  const [mode, setMode] = useState<'editing' | 'viewing' | 'suggesting'>('editing');
+  const [note, setNote] = useState(''), [leaving, setLeaving] = useState(false), [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const editor = new SuperDoc({
+      selector: page.current!,
+      document: new File([initial.bytes as BlobPart], initial.name, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
+      documentMode: 'editing',
+      modules: { toolbar: { selector: '#toolbar', responsiveToContainer: true } },
+      fonts: superdocFonts,
+      zoom: { mode: 'fit-width' },
+      telemetry: { enabled: false },
+      onReady: () => setReady(true),
+      onEditorUpdate: () => { edits.current++; setDirty(true); },
+      onContentError: () => setNote('This file could not be read. It may be damaged or password protected.'),
+      onException: () => setNote('The editor hit a problem. Save a copy with Save as.'),
+    });
+    sd.current = editor;
+
+    let start = 0, from = 100;
+    const el = page.current!.parentElement!;
+    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const down = (e: TouchEvent) => { if (e.touches.length === 2) { start = gap(e); from = editor.getZoom(); } };
+    const move = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !start) return;
+      e.preventDefault();
+      editor.setZoom(Math.round(Math.min(300, Math.max(25, from * gap(e) / start))));
+    };
+    el.addEventListener('touchstart', down, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    return () => { el.removeEventListener('touchstart', down); el.removeEventListener('touchmove', move); editor.destroy(); bar.current?.replaceChildren(); };
+  }, [initial]);
+
+  async function save(saveAs: boolean) {
+    setBusy(true); setNote('');
+    const at = edits.current;
+    try {
+      const blob = await sd.current!.export({ triggerDownload: false });
+      if (!(blob instanceof Blob)) throw new Error('Export returned nothing');
+      const next = await saveDoc(doc.current, new Uint8Array(await blob.arrayBuffer()), saveAs);
+      if (next) { doc.current = next; setDirty(edits.current !== at); setNote('Saved'); }
+    } catch (e) { setNote(`Not saved: ${e}. Try Save as.`); }
+    setBusy(false);
+  }
+
+  return <main className="editor">
+    <header>
+      <button onClick={() => (dirty ? setLeaving(true) : onClose())}>Back</button>
+      <h1>{dirty && <i aria-label="Unsaved changes">● </i>}{doc.current.name}</h1>
+      <select aria-label="Mode" value={mode} disabled={!ready} onChange={e => { const m = e.target.value as typeof mode; setMode(m); sd.current!.setDocumentMode(m); }}>
+        <option value="editing">Edit</option><option value="viewing">View</option><option value="suggesting">Suggest</option>
+      </select>
+      <button disabled={!ready || busy} onClick={() => save(false)}>Save</button>
+      <button disabled={!ready || busy} onClick={() => save(true)}>Save as</button>
+    </header>
+    {leaving && <p role="alert">Leave without saving? <button onClick={onClose}>Discard changes</button> <button onClick={() => setLeaving(false)}>Keep editing</button></p>}
+    {note && <p role="status">{note}</p>}
+    <div className="scroll"><div ref={page} /></div>
+    <div id="toolbar" ref={bar} />
+  </main>;
+}

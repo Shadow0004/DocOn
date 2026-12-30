@@ -1,3 +1,4 @@
 # DocOn
-Push to GitHub, then Actions > Build APK > docon-apk.
-Editors: ranuts/document (AGPL-3.0, based on ONLYOFFICE). Publish DocOn source under the same license.
+APK: push this folder to GitHub, open Actions > Build APK, download docon-apk.
+Local: npm ci && npx tauri android init && npx tauri android build --debug --apk
+License: SuperDoc is AGPLv3.
