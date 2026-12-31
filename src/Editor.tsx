@@ -5,11 +5,33 @@ import 'superdoc/style.css';
 import { Doc, saveDoc } from './storage';
 
 export default function Editor({ initial, onClose }: { initial: Doc; onClose: () => void }) {
-  const page = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), menu = useRef<HTMLDetailsElement>(null);
   const sd = useRef<SuperDoc | null>(null), doc = useRef(initial), edits = useRef(0);
   const [ready, setReady] = useState(false), [dirty, setDirty] = useState(false);
   const [mode, setMode] = useState<'editing' | 'viewing' | 'suggesting'>('editing');
   const [note, setNote] = useState(''), [leaving, setLeaving] = useState(false), [busy, setBusy] = useState(false);
+  const closeMenu = () => { if (menu.current) menu.current.open = false; };
+
+  useEffect(() => {
+    // Keep the toolbar above the keyboard
+    if (!window.visualViewport) return;
+    const view = window.visualViewport, fit = () => document.documentElement.style.setProperty('--vh', `${view.height}px`);
+    view.addEventListener('resize', fit); fit();
+    return () => view.removeEventListener('resize', fit);
+  }, []);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (menu.current?.open && e.target instanceof Node && !menu.current.contains(e.target)) closeMenu();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+  const fitted = useRef(0);
+  function textSize() {
+    const s = sd.current!;
+    if (fitted.current) { s.setZoom(fitted.current); fitted.current = 0; }
+    else { fitted.current = s.getZoom(); s.setZoom(100); }
+  }
 
   useEffect(() => {
     const editor = new SuperDoc({
@@ -57,11 +79,14 @@ export default function Editor({ initial, onClose }: { initial: Doc; onClose: ()
     <header>
       <button onClick={() => (dirty ? setLeaving(true) : onClose())}>Back</button>
       <h1>{dirty && <i aria-label="Unsaved changes">● </i>}{doc.current.name}</h1>
-      <select aria-label="Mode" value={mode} disabled={!ready} onChange={e => { const m = e.target.value as typeof mode; setMode(m); sd.current!.setDocumentMode(m); }}>
+      <button aria-label="Text size" disabled={!ready} onClick={textSize}>Aa</button>
+      <details ref={menu}><summary>⋮</summary><div>
+      <select aria-label="Mode" value={mode} disabled={!ready} onChange={e => { const m = e.target.value as typeof mode; setMode(m); sd.current!.setDocumentMode(m); closeMenu(); }}>
         <option value="editing">Edit</option><option value="viewing">View</option><option value="suggesting">Suggest</option>
       </select>
-      <button disabled={!ready || busy} onClick={() => save(false)}>Save</button>
-      <button disabled={!ready || busy} onClick={() => save(true)}>Save as</button>
+      <button disabled={!ready || busy} onClick={() => { closeMenu(); save(false); }}>Save</button>
+      <button disabled={!ready || busy} onClick={() => { closeMenu(); save(true); }}>Save as</button>
+      </div></details>
     </header>
     {leaving && <p role="alert">Leave without saving? <button onClick={onClose}>Discard changes</button> <button onClick={() => setLeaving(false)}>Keep editing</button></p>}
     {note && <p role="status">{note}</p>}

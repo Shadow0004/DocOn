@@ -26,7 +26,18 @@ export async function pick(): Promise<Doc | null> {
   await remember(doc);
   return doc;
 }
-export const reopen = async (r: Recent): Promise<Doc> => ({ ...r, bytes: await readFile(`docs/${r.id}.docx`, base) });
+export async function reopen(r: Recent): Promise<Doc> {
+  if (r.uri) {
+    try {
+      const bytes = await readFile(r.uri);
+      await writeFile(`docs/${r.id}.docx`, bytes, base).catch(() => {});
+      return { ...r, bytes };
+    } catch {
+      // Fall back to private AppData copy if external URI permission was revoked or file moved.
+    }
+  }
+  return { ...r, bytes: await readFile(`docs/${r.id}.docx`, base) };
+}
 
 export async function saveDoc(doc: Doc, bytes: Uint8Array, saveAs: boolean): Promise<Doc | null> {
   await remember({ ...doc, bytes }); // recovery copy first
