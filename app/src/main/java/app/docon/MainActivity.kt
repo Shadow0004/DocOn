@@ -165,6 +165,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (web.url?.contains("/history") == true && web.canGoBack()) {
+            web.goBack()
+            return
+        }
         // Leaving the app must be deliberate, so unsaved work is not lost
         android.app.AlertDialog.Builder(this).setMessage("Close FolioOffice? Unsaved changes will be lost.")
             .setPositiveButton("Close") { _, _ -> finish() }.setNegativeButton("Stay", null).show()
