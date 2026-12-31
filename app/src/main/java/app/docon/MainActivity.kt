@@ -12,7 +12,12 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import androidx.webkit.WebViewAssetLoader
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -31,7 +36,9 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.addJavascriptInterface(this, "Native")
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = loader.shouldInterceptRequest(r.url)
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+                if (r.url.host == "appassets.androidplatform.net") loader.shouldInterceptRequest(r.url)
+                else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
@@ -74,6 +81,104 @@ class MainActivity : Activity() {
     @JavascriptInterface
     fun accent(): String = if (Build.VERSION.SDK_INT >= 31)
         String.format("#%06x", 0xffffff and getColor(android.R.color.system_accent1_600)) else "#6750a4"
+
+    @JavascriptInterface
+    fun appVersion(): String = runCatching {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName
+    }.getOrNull() ?: "0.2.5"
+
+    @JavascriptInterface
+    fun openUrl(url: String) = runOnUiThread {
+        if (!url.startsWith("https://github.com/Shadow0004/FolioOffice")) return@runOnUiThread
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(this, "No browser available to open link", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun parseSemver(version: String): List<Int> =
+        version.trim().removePrefix("v").substringBefore('-').split('.')
+            .map { it.toIntOrNull() ?: 0 }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val a = parseSemver(latest)
+        val b = parseSemver(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val av = a.getOrElse(i) { 0 }
+            val bv = b.getOrElse(i) { 0 }
+            if (av != bv) return av > bv
+        }
+        return false
+    }
+
+    @JavascriptInterface
+    fun checkUpdate() {
+        val current = appVersion()
+        Thread {
+            var status = "error"
+            var latest = current
+            var url = ""
+            var error = ""
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("https://api.github.com/repos/Shadow0004/FolioOffice/releases?per_page=10").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "FolioOffice-Android")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    error = "HTTP $code"
+                } else {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val releases = JSONArray(body)
+                    var match: JSONObject? = null
+                    for (i in 0 until releases.length()) {
+                        val item = releases.optJSONObject(i) ?: continue
+                        if (!item.optBoolean("draft", false) && item.optString("tag_name").startsWith("office-v")) {
+                            match = item
+                            break
+                        }
+                    }
+                    if (match == null) {
+                        status = "latest"
+                    } else {
+                        latest = match.optString("tag_name").removePrefix("office-v").trim()
+                        url = match.optString("html_url", "")
+                        val assets = match.optJSONArray("assets")
+                        if (assets != null) {
+                            for (j in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(j) ?: continue
+                                val dl = asset.optString("browser_download_url", "")
+                                if (asset.optString("name").endsWith(".apk", ignoreCase = true) && dl.isNotEmpty()) {
+                                    url = dl
+                                    break
+                                }
+                            }
+                        }
+                        status = if (isNewerVersion(latest, current)) "update" else "latest"
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
+            } finally {
+                conn?.disconnect()
+            }
+            val payload = JSONObject()
+                .put("status", status)
+                .put("current", current)
+                .put("latest", latest)
+                .put("url", url)
+                .put("error", error)
+                .toString()
+            web.post {
+                web.evaluateJavascript("window.__folioUpdate && window.__folioUpdate($payload)", null)
+            }
+        }.start()
+    }
 
     private fun mimeType(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
