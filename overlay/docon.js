@@ -90,7 +90,7 @@ addEventListener('DOMContentLoaded', () => {
   home.innerHTML = `<style>
   #folio{--bg:#f4f2f8;--fg:#15131c;--tile:#fff;position:fixed;inset:0;z-index:2147483647;background:var(--bg);color:var(--fg);font:15px system-ui}
   #folio *{box-sizing:border-box;margin:0;padding:0}#folio button{border:0;font:inherit;color:inherit;background:none;transition:transform .15s}#folio button:active{transform:scale(.95)}
-  #folio main{height:100%;overflow:auto;padding:28px 20px 190px}
+  #folio main{height:100%;overflow:auto;padding:28px 20px 190px;scrollbar-width:none;-ms-overflow-style:none}#folio main::-webkit-scrollbar{display:none}
   #folio .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
   #folio .brand{display:flex;align-items:center;gap:10px;font-weight:800;color:${a};letter-spacing:.04em}
   #folio .pill{font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;background:#0000000d;border:1px solid #00000014;opacity:.75}
@@ -151,4 +151,10 @@ addEventListener('DOMContentLoaded', () => {
     obs = new MutationObserver(sync);
     obs.observe(document.body, { childList: true, subtree: true, attributes: true });
   }
+});
+
+// Saved documents page: hide the website header and footer.
+addEventListener('DOMContentLoaded', () => {
+  if (location.pathname.startsWith('/history'))
+    document.head.insertAdjacentHTML('beforeend', '<style>header.bar,footer.foot{display:none!important}main{padding-top:24px}</style>');
 });

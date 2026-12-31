@@ -5,9 +5,14 @@ git init -q upstream && cd upstream
 git fetch -q --depth 1 https://github.com/ranuts/document f9ffc10acf56a67a981e6f3ba7c0b528734747bd && git checkout -q FETCH_HEAD
 corepack enable
 pnpm install --frozen-lockfile
+# Cleaner editor: compact bars, no side menu or status bar
+sed -i 's/hideRightMenu: true,/hideRightMenu: true, compactToolbar: true, compactHeader: true, layout: { leftMenu: false, statusBar: false },/' lib/onlyoffice-editor.ts
+grep -q 'compactToolbar: true' lib/onlyoffice-editor.ts
 pnpm run build
 cp ../overlay/docon.js LICENSE NOTICE dist/
-sed -i 's#<head>#<head><script src="/docon.js"></script>#' dist/index.html dist/editor.html
+sed -i 's#<head>#<head><script src="/docon.js"></script>#' dist/index.html dist/editor.html dist/history.html
+# Our own start page replaces the project's website
+printf '%s' '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>FolioOffice</title><style>html,body{margin:0;overflow:hidden;background:#121116}</style><script src="/docon.js"></script></head><body><div id="landing-hero"></div></body></html>' > dist/index.html
 # Unused on a phone: embed and form viewers, desktop-site extras
 rm -rf dist/web-apps/apps/*/embed dist/web-apps/apps/*/forms dist/web-apps/apps/*/mobile dist/social
 # Android serves assets without Content-Encoding, so unpack the converter in place
