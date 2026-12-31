@@ -18,7 +18,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: aarch64-linux-android }
       - run: npm ci
-      - run: export NDK_HOME="$ANDROID_NDK_LATEST_HOME" && npx tauri android init && npx tauri icon icon.png && npx tauri android build --debug --apk --target aarch64
+      - run: export NDK_HOME="$ANDROID_NDK_LATEST_HOME" && npx tauri android init && npx tauri icon icon.png && npx tauri android build --apk --target aarch64
+      - run: sh sign.sh src-tauri/gen/android/app/build/outputs/apk
+        env: { KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}', KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}' }
       - name: Package release APK
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")

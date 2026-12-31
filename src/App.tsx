@@ -11,7 +11,7 @@ function App() {
   const run = (job: () => Promise<Doc | null>) => { setError(''); job().then(d => d && setDoc(d)).catch(e => setError(`Could not open: ${e}`)); };
   if (doc) return <Editor initial={doc} onClose={() => setDoc(null)} />;
   return <main className="home">
-    <h1>DocOn</h1>
+    <h1>Folio Write</h1><p className="tag">v0.2.2 · Private, offline documents</p>
     <button className="card" onClick={() => run(pick)}>Open a .docx</button>
     <button className="card" onClick={() => run(async () => ({ id: crypto.randomUUID(), name: 'Untitled.docx', bytes: new Uint8Array(await (await fetch(BlankDOCX)).arrayBuffer()) }))}>New document</button>
     {error && <p role="alert">{error}</p>}

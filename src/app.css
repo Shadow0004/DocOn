@@ -11,3 +11,14 @@ header{flex-wrap:nowrap}header h1{min-width:0}
 .editor{height:var(--vh,100dvh)}
 details{position:relative}summary{list-style:none;padding:8px 14px;font-size:22px}
 details>div{position:absolute;right:0;top:100%;z-index:20;display:grid;gap:8px;padding:10px;width:160px;background:#161616;border-radius:16px}
+
+:root{background:#07070b}
+.home{background:radial-gradient(120% 50% at 80% 0,#6750a455,transparent 70%);min-height:100dvh;box-sizing:border-box}
+.home h1{font-weight:700;letter-spacing:-.03em;margin:24px 0 4px}.tag{opacity:.6;margin:0 0 28px}
+.card{border-radius:24px;background:linear-gradient(145deg,#ffffff17,#ffffff05);font-weight:600}
+.card:first-of-type{background:linear-gradient(120deg,#6750a4,#3b82f6);border:0}
+.row{border-radius:16px;background:#ffffff0a;border-color:#ffffff12}
+header{margin:6px 8px;border:1px solid #ffffff1a;border-radius:22px;background:#15151d}
+header button,header select{border-radius:14px;border:0}
+#toolbar{margin:6px 8px;border-radius:22px;overflow:hidden;box-shadow:0 6px 24px #0008}
+button:active{transform:scale(.97)}

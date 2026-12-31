@@ -34,6 +34,27 @@ export default function Editor({ initial, onClose }: { initial: Doc; onClose: ()
   }
 
   useEffect(() => {
+    const keepCaretInView = () => {
+      const scroller = page.current?.parentElement;
+      if (!scroller) return;
+      const caret = page.current?.querySelector('[class*=caret]');
+      const sel = window.getSelection();
+      const range = !caret && sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+      if (range && page.current && !page.current.contains(range.startContainer)) return;
+      let rect = caret?.getBoundingClientRect() ?? range?.getBoundingClientRect() ?? null;
+      if (rect && !rect.top && !rect.bottom && !rect.left && !rect.right && range) {
+        const node = range.startContainer;
+        rect = (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect() ?? null;
+      }
+      if (!rect) return;
+      const box = scroller.getBoundingClientRect();
+      const pad = 24;
+      if (rect.top < box.top + pad) scroller.scrollTop += rect.top - (box.top + pad);
+      else if (rect.bottom > box.bottom - pad) scroller.scrollTop += rect.bottom - (box.bottom - pad);
+      if (rect.left < box.left + pad) scroller.scrollLeft += rect.left - (box.left + pad);
+      else if (rect.right > box.right - pad) scroller.scrollLeft += rect.right - (box.right - pad);
+    };
+
     const editor = new SuperDoc({
       selector: page.current!,
       document: new File([initial.bytes as BlobPart], initial.name, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
@@ -43,7 +64,10 @@ export default function Editor({ initial, onClose }: { initial: Doc; onClose: ()
       zoom: { mode: 'fit-width' },
       telemetry: { enabled: false },
       onReady: () => setReady(true),
-      onEditorUpdate: () => { edits.current++; setDirty(true); },
+      onEditorUpdate: () => {
+        edits.current++; setDirty(true);
+        requestAnimationFrame(keepCaretInView);
+      },
       onContentError: () => setNote('This file could not be read. It may be damaged or password protected.'),
       onException: () => setNote('The editor hit a problem. Save a copy with Save as.'),
     });
@@ -58,9 +82,22 @@ export default function Editor({ initial, onClose }: { initial: Doc; onClose: ()
       e.preventDefault();
       editor.setZoom(Math.round(Math.min(300, Math.max(25, from * gap(e) / start))));
     };
+    const blockContextMenu = (e: Event) => {
+      if (window.matchMedia('(pointer: coarse)').matches) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('contextmenu', blockContextMenu, true);
     el.addEventListener('touchstart', down, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
-    return () => { el.removeEventListener('touchstart', down); el.removeEventListener('touchmove', move); editor.destroy(); bar.current?.replaceChildren(); };
+    return () => {
+      window.removeEventListener('contextmenu', blockContextMenu, true);
+      el.removeEventListener('touchstart', down);
+      el.removeEventListener('touchmove', move);
+      editor.destroy();
+      bar.current?.replaceChildren();
+    };
   }, [initial]);
 
   async function save(saveAs: boolean) {

@@ -39,14 +39,28 @@ export async function reopen(r: Recent): Promise<Doc> {
   return { ...r, bytes: await readFile(`docs/${r.id}.docx`, base) };
 }
 
+const isPermissionError = (err: unknown) =>
+  /Permission Denial|MANAGE_DOCUMENTS|grantUriPermission/i.test(String(err));
+
+async function writeAndVerify(uri: string, bytes: Uint8Array) {
+  await writeFile(uri, bytes);
+  const back = await readFile(uri); // verify what reached storage
+  if (back.length !== bytes.length || back.some((b, i) => b !== bytes[i])) throw new Error('Saved file does not match');
+}
+
 export async function saveDoc(doc: Doc, bytes: Uint8Array, saveAs: boolean): Promise<Doc | null> {
   await remember({ ...doc, bytes }); // recovery copy first
   let uri = saveAs ? undefined : doc.uri;
   if (!uri) uri = (await save({ defaultPath: doc.name, filters })) ?? undefined;
   if (!uri) return null;
-  await writeFile(uri, bytes);
-  const back = await readFile(uri); // verify what reached storage
-  if (back.length !== bytes.length || back.some((b, i) => b !== bytes[i])) throw new Error('Saved file does not match');
+  try {
+    await writeAndVerify(uri, bytes);
+  } catch (e) {
+    if (saveAs || !doc.uri || !isPermissionError(e)) throw e;
+    uri = (await save({ defaultPath: doc.name, filters })) ?? undefined;
+    if (!uri) return null;
+    await writeAndVerify(uri, bytes);
+  }
   const next = { ...doc, uri, name: await nameOf(uri), bytes };
   await remember(next);
   return next;
