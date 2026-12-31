@@ -6,8 +6,9 @@ Private, offline-first Android office suite for Word (DOCX), Excel (XLSX), Power
 - **Offline Document Editing**: Create and edit DOCX, XLSX, PPTX, and CSV files locally via `ranuts/document` (based on ONLYOFFICE).
 - **Scan to PDF**: Capture multi-page scans with Google ML Kit Document Scanner (requires Google Play services and a one-time on-device model download).
 - **Native PDF Reader**: Fast Android `PdfRenderer` viewer with cached page rendering.
-- **Material You Home & Quick Actions**: Bento home screen with system dynamic accent color, Drive-style `+` quick creation menu, and full-page Recent documents view.
-- **Mobile Editor Controls**: Floating formatting toolbar with a gesture-friendly **Type** box (prefilled from active text boxes, spreadsheet cells, or selections) and image insertion.
+- **LastWave-Style Home & Recent Navigation**: Material You bento home screen with a 2-tab sliding-pill navigation bar (`Home` | `Recent`) that glides smoothly horizontally with touch scrubbing, plus a Drive-style `+` quick creation menu.
+- **Theme Personalization & Unified System Bars**: Switch between **System**, **Light**, and **Dark** appearance in Settings with matching Android status and navigation bars.
+- **Mobile Editor Controls**: Floating formatting toolbar with a rich **B / I / U Type** box (prefilled from active text boxes, spreadsheet cells, or selections, tap-outside auto-apply, and `⚡ Auto` toggle), image insertion, and Back-to-Home navigation.
 - **Status & Built-In Updater**: Dynamic Online/Offline indicator and a Settings sheet that checks GitHub Releases for newer signed APKs.
 
 ## Privacy & Permissions
@@ -24,7 +25,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 ## Version & Branches
-- Current version: **v0.2.7**
+- Current version: **v0.2.8**
 - `main`: FolioOffice Android suite
 - `tauri-superdoc`: Folio Write (Word-only Tauri v2 + SuperDoc editor)
 

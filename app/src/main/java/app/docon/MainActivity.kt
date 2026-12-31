@@ -2,12 +2,16 @@ package app.docon
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Base64
+import android.view.View
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.*
 import android.widget.Toast
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -52,7 +56,45 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         web.fitsSystemWindows = true
+        applySystemBars()
         web.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applySystemBars()
+    }
+
+    private fun applySystemBars(mode: String = getTheme()) {
+        val dark = when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        val bg = if (dark) 0xFF121116.toInt() else 0xFFF4F2F8.toInt()
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = bg
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = bg
+        window.decorView.setBackgroundColor(bg)
+        if (::web.isInitialized) web.setBackgroundColor(bg)
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+        } else {
+            @Suppress("DEPRECATION")
+            var flags = window.decorView.systemUiVisibility
+            @Suppress("DEPRECATION")
+            val lightMask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            flags = if (dark) (flags and lightMask.inv()) else (flags or lightMask)
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = flags
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -88,7 +130,18 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.2.7"
+    }.getOrNull() ?: "0.2.8"
+
+    @JavascriptInterface
+    fun getTheme(): String =
+        getSharedPreferences("folio_prefs", MODE_PRIVATE).getString("theme", "system") ?: "system"
+
+    @JavascriptInterface
+    fun setTheme(mode: String) {
+        val normalized = if (mode == "light" || mode == "dark") mode else "system"
+        getSharedPreferences("folio_prefs", MODE_PRIVATE).edit().putString("theme", normalized).apply()
+        runOnUiThread { applySystemBars(normalized) }
+    }
 
     @JavascriptInterface
     fun isOnline(): Boolean {
@@ -280,12 +333,24 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.url?.contains("/history") == true && web.canGoBack()) {
+        val currentUrl = web.url ?: ""
+        if (currentUrl.contains("/editor")) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Return to Home?")
+                .setMessage("Unsaved changes will be lost.")
+                .setPositiveButton("Go Home") { _, _ ->
+                    web.loadUrl("https://appassets.androidplatform.net/index.html")
+                }
+                .setNegativeButton("Stay", null)
+                .show()
+            return
+        }
+        if (currentUrl.contains("/history") && web.canGoBack()) {
             web.goBack()
             return
         }
-        // Leaving the app must be deliberate, so unsaved work is not lost
-        android.app.AlertDialog.Builder(this).setMessage("Close FolioOffice? Unsaved changes will be lost.")
-            .setPositiveButton("Close") { _, _ -> finish() }.setNegativeButton("Stay", null).show()
+        web.evaluateJavascript("window.__folioBack && window.__folioBack()") { result ->
+            if (result != "true") finish()
+        }
     }
 }
