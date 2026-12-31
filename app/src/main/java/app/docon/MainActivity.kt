@@ -88,7 +88,7 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.2.6"
+    }.getOrNull() ?: "0.2.7"
 
     @JavascriptInterface
     fun isOnline(): Boolean {
@@ -100,7 +100,7 @@ class MainActivity : Activity() {
 
     @JavascriptInterface
     fun openUrl(url: String) = runOnUiThread {
-        if (!url.startsWith("https://github.com/Shadow0004/FolioOffice")) return@runOnUiThread
+        if (!url.startsWith("https://github.com/Shadow0004/FolioOffice/")) return@runOnUiThread
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.onFailure {

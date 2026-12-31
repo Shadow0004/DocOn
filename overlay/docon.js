@@ -183,22 +183,27 @@ addEventListener('DOMContentLoaded', () => {
 addEventListener('DOMContentLoaded', () => {
   if (!window.Native) return;
   const accent = window.Native.accent();
-  const el = (tag, props) => Object.assign(document.createElement(tag), props);
+  const el = (tag, props, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props);
+    if (kids.length) node.append(...kids);
+    return node;
+  };
   document.head.append(el('style', { textContent: `
   .fx-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483646;display:flex;gap:4px;padding:6px;border-radius:32px;background:#1b1a22f2;box-shadow:0 12px 32px #0009,inset 0 1px #ffffff1f}
   .fx-bar button{min-width:44px;height:44px;border:0;border-radius:22px;background:none;color:#fff;font:600 18px system-ui;transition:transform .12s,background .12s}
   .fx-bar button:active{transform:translateY(-5px) scale(1.1);background:#ffffff26}
   .fx-bar .main{background:${accent};padding:0 16px;font-size:14px}
   .fx-scrim{position:fixed;inset:0;z-index:2147483647;background:#0009;animation:fxFade .18s both}
-  .fx-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:70%;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#1b1a22;color:#fff;box-shadow:0 -10px 40px #000a;font:15px system-ui}
+  .fx-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:70%;overflow:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#1b1a22;color:#fff;box-shadow:0 -10px 40px #000a;font:15px system-ui}
   .fx-sheet textarea{box-sizing:border-box;width:100%;height:110px;border:0;border-radius:18px;padding:14px;background:#ffffff12;color:#fff;font:16px system-ui}
   .fx-sheet button{border:0;border-radius:18px;padding:13px 18px;margin:8px 8px 0 0;background:#ffffff14;color:#fff;font:600 14px system-ui}
   .fx-sheet button:disabled{opacity:.5}
   .fx-sheet .row{display:block;width:100%;text-align:left}
   .fx-sheet .sub{margin:4px 0 14px;opacity:.7;font-size:13px}
   .fx-sheet .stat{margin:10px 0 6px;font-size:14px}
-  .fx-sheet .act{display:flex;flex-wrap:wrap;align-items:center}
-  .fx-sheet .pri{background:${accent}}
+  .fx-sheet .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+  .fx-sheet .act button{margin:0}
+  .fx-sheet .pri{background:${accent};color:#fff}
   .fx-prog{position:relative;height:3.5px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,${accent} 22%,transparent);pointer-events:none}
   .fx-prog::before{content:"";position:absolute;inset:0 auto 0 0;width:45%;border-radius:99px;background:${accent};animation:fxSlide 1.25s cubic-bezier(.4,0,.2,1) infinite}
   .fx-prog.top{position:fixed;left:0;right:0;top:0;z-index:2147483647;transition:opacity .3s ease}
@@ -253,12 +258,13 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const settings = () => {
-    const ver = window.Native.appVersion?.() || '0.2.6';
+    const ver = window.Native.appVersion?.() || '0.2.7';
     const stat = el('p', { className: 'stat', textContent: 'Checking for updates…' });
     const prog = el('div', { className: 'fx-prog' });
     const checkBtn = el('button', { textContent: 'Check for updates' });
     const dlBtn = el('button', { className: 'pri', hidden: true, textContent: 'Download APK' });
-    const act = el('div', { className: 'act' }, checkBtn, dlBtn, el('button', { textContent: 'Close', onclick: close }));
+    const closeBtn = el('button', { textContent: 'Close', onclick: close });
+    const act = el('div', { className: 'act' }, checkBtn, dlBtn, closeBtn);
     show(el('b', { textContent: `FolioOffice v${ver}` }), el('p', { className: 'sub', textContent: 'Editor runs 100% offline' }), prog, stat, act);
     const runCheck = () => {
       if (!sheet) return;
@@ -270,9 +276,11 @@ addEventListener('DOMContentLoaded', () => {
         if (!sheet) return;
         prog.hidden = true;
         checkBtn.disabled = false;
-        if (res?.status === 'update' && res.url) {
+        if (res?.status === 'update') {
+          const url = res.url || 'https://github.com/Shadow0004/FolioOffice/releases/latest';
           stat.textContent = `Update available: v${res.latest}`;
-          dlBtn.onclick = () => window.Native.openUrl(res.url);
+          dlBtn.textContent = `Download v${res.latest} APK`;
+          dlBtn.onclick = () => window.Native.openUrl(url);
           dlBtn.hidden = false;
         } else if (res?.status === 'latest') {
           stat.textContent = "You're up to date";
