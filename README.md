@@ -1,5 +1,5 @@
 # FolioOffice
-An offline office suite for Android. Word, Excel, PowerPoint and PDF, with no account and no internet permission.
+An offline office suite for Android. Word, Excel, PowerPoint and PDF, with no account — all document editing, scanning, and PDF reading run 100% offline on-device (with external WebView traffic blocked), and internet permission is used only when you check for app updates in Settings.
 
 ## Features
 - Edit DOCX, XLSX, PPTX and CSV with ranuts/document (based on ONLYOFFICE)

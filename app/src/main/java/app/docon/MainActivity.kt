@@ -2,6 +2,8 @@ package app.docon
 
 import android.app.Activity
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -86,7 +88,15 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.2.5"
+    }.getOrNull() ?: "0.2.6"
+
+    @JavascriptInterface
+    fun isOnline(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return false
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return false) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 
     @JavascriptInterface
     fun openUrl(url: String) = runOnUiThread {

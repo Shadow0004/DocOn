@@ -94,7 +94,10 @@ addEventListener('DOMContentLoaded', () => {
   #folio .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
   #folio .top-r{display:flex;align-items:center;gap:8px}
   #folio .brand{display:flex;align-items:center;gap:10px;font-weight:800;color:${a};letter-spacing:.04em}
-  #folio .pill{font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;background:#0000000d;border:1px solid #00000014;opacity:.75}
+  #folio .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;background:#0000000d;border:1px solid #00000014;opacity:.75;transition:background .2s,border-color .2s,color .2s,opacity .2s}
+  #folio .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55}
+  #folio .pill.online{opacity:1;background:rgba(34,197,94,0.16);border-color:rgba(34,197,94,0.45);color:#15803d}
+  #folio .pill.online .dot{opacity:1;background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.75)}
   #folio .gear{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#0000000d;border:1px solid #00000014;backdrop-filter:blur(12px)}
   #folio h1{font:300 40px/1.1 system-ui;margin-top:22px;color:inherit}#folio h1 strong{display:block;font-weight:700}
   #folio .date{opacity:.55;margin:10px 0 22px}
@@ -107,7 +110,7 @@ addEventListener('DOMContentLoaded', () => {
   #folio .row{width:100%;margin-top:12px;padding:16px 20px;border-radius:99px;background:var(--tile);border:1px solid #00000014;font-weight:600;text-align:left}
   #folio nav{display:flex!important;position:absolute;left:18px;bottom:20px;gap:6px;padding:7px;border-radius:40px;background:#15131c;color:#fff}
   #folio nav button{display:grid;place-items:center;width:50px;height:50px;border-radius:50%}#folio nav button:first-child{background:#fff;color:#15131c}
-  @media(prefers-color-scheme:dark){#folio{--bg:#121116;--fg:#f4f2f8;--tile:#211f29}#folio .pill{background:#ffffff12;border-color:#ffffff1a}#folio .gear{background:#ffffff14;border-color:#ffffff1f}#folio nav{background:#23202e;border:1px solid #ffffff1a;box-shadow:0 8px 24px #0008}#folio .row{border-color:#ffffff1a}}
+  @media(prefers-color-scheme:dark){#folio{--bg:#121116;--fg:#f4f2f8;--tile:#211f29}#folio .pill{background:#ffffff12;border-color:#ffffff1a}#folio .pill.online{color:#4ade80}#folio .gear{background:#ffffff14;border-color:#ffffff1f}#folio nav{background:#23202e;border:1px solid #ffffff1a;box-shadow:0 8px 24px #0008}#folio .row{border-color:#ffffff1a}}
   #folio .fab{position:absolute;right:18px;bottom:20px;width:64px;height:64px;border-radius:22px;background:${a};color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px #0006}
   #folio .cam{position:absolute;right:22px;bottom:96px;width:56px;height:56px;border-radius:18px;background:#ffd8f5;color:#4a1942;display:grid;place-items:center}
   #folio .fab svg{transition:transform .25s}#folio.on .fab{border-radius:50%}#folio.on .fab svg{transform:rotate(45deg)}
@@ -123,7 +126,7 @@ addEventListener('DOMContentLoaded', () => {
   #folio.on .dial button:nth-last-child(5){animation-delay:100ms}
   #folio.on .dial button:nth-last-child(6){animation-delay:125ms}
   @keyframes rise{from{opacity:0;transform:translateY(16px)}}</style>
-  <main><div class="top"><div class="brand">${logo}<span>FOLIO</span></div><div class="top-r"><span class="pill">Offline</span><button class="gear" aria-label="Settings" data-k="settings">${svg(I.gear, 18)}</button></div></div><h1>${hello}<strong>Let’s get to work</strong></h1>
+  <main><div class="top"><div class="brand">${logo}<span>FOLIO</span></div><div class="top-r"><span class="pill"><span class="dot"></span><span class="txt">Offline</span></span><button class="gear" aria-label="Settings" data-k="settings">${svg(I.gear, 18)}</button></div></div><h1>${hello}<strong>Let’s get to work</strong></h1>
   <p class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
   <div class="bento">${card('open', 'Open a file', 'Word, Excel, PowerPoint, PDF', 'hero')}${card('word', 'Document', 'New Word file', 'tall')}${card('sheet', 'Sheet', 'New Excel file', 'lime')}${card('slide', 'Slides', 'New deck', 'pink')}</div></main>
   <nav><button aria-label="Home">${svg(I.home)}</button><button aria-label="Saved documents" data-k="saved">${svg(I.saved)}</button><button aria-label="Read PDF" data-k="pdf">${svg(I.pdf)}</button></nav>
@@ -148,6 +151,21 @@ addEventListener('DOMContentLoaded', () => {
     home.querySelector('main').append(Object.assign(document.createElement('button'), { className: 'row', textContent: '↩ Continue editing', onclick: () => find()?.click() }));
   } };
   document.body.append(home);
+  const pill = home.querySelector('.pill');
+  const pillTxt = pill.querySelector('.txt');
+  const syncNet = () => {
+    let online = navigator.onLine;
+    try {
+      if (typeof window.Native?.isOnline === 'function') online = !!window.Native.isOnline();
+    } catch {}
+    pill.classList.toggle('online', online);
+    pillTxt.textContent = online ? 'Online' : 'Offline';
+  };
+  syncNet();
+  addEventListener('online', syncNet);
+  addEventListener('offline', syncNet);
+  addEventListener('focus', syncNet);
+  document.addEventListener('visibilitychange', syncNet);
   sync();
   if (!added) {
     obs = new MutationObserver(sync);
@@ -206,9 +224,18 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   // Recent files, read from the editor's own history database.
+  const tab = (key) => document.querySelectorAll('#folio nav button').forEach((n) => n.classList.toggle('sel', (n.dataset.k || 'home') === key));
+  const leave = () => { document.querySelector('.fx-page')?.remove(); tab('home'); };
+  const page = (...nodes) => {
+    leave();
+    const view = el('section', { className: 'fx-page' });
+    view.append(el('h2', { textContent: 'Recent' }), ...nodes);
+    document.querySelector('#folio nav').before(view);
+    tab('saved');
+  };
   const recent = () => {
     const req = indexedDB.open('document-history');
-    const none = () => show(el('p', { textContent: 'No recent files yet.' }), el('button', { textContent: 'Close', onclick: close }));
+    const none = () => page(el('p', { textContent: 'No recent files yet.' }), el('span', {}));
     req.onupgradeneeded = () => req.transaction.abort();
     req.onerror = none;
     req.onsuccess = () => {
@@ -220,13 +247,13 @@ addEventListener('DOMContentLoaded', () => {
         db.close();
         if (!all.result.length) return none();
         const rows = all.result.sort((x, y) => (y.updatedAt > x.updatedAt ? 1 : -1)).map((d) => el('button', { className: 'row', textContent: d.title, onclick: () => { location.href = '/editor?locale=en&saved=' + encodeURIComponent(d.id); } }));
-        show(el('b', { textContent: 'Recent' }), ...rows, el('button', { textContent: 'Close', onclick: close }));
+        page(...rows);
       };
     };
   };
 
   const settings = () => {
-    const ver = window.Native.appVersion?.() || '0.2.5';
+    const ver = window.Native.appVersion?.() || '0.2.6';
     const stat = el('p', { className: 'stat', textContent: 'Checking for updates…' });
     const prog = el('div', { className: 'fx-prog' });
     const checkBtn = el('button', { textContent: 'Check for updates' });
@@ -261,6 +288,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   addEventListener('click', (e) => {
+    if (e.target.closest?.('#folio nav button[aria-label="Home"]')) leave();
     if (e.target.closest?.('#folio [data-k="saved"]')) { e.stopPropagation(); recent(); }
     else if (e.target.closest?.('#folio [data-k="settings"]')) { e.stopPropagation(); settings(); }
   }, true);
@@ -299,6 +327,22 @@ addEventListener('DOMContentLoaded', () => {
     state[word] = !state[word];
     (api[cell] || api[word])?.call(api, state[word]);
   };
+  const kind = (win = window) => {
+    try {
+      const hit = /(presentation|spreadsheet)editor/.exec(win.location.pathname);
+      if (hit) return hit[1];
+      for (const f of win.document.querySelectorAll('iframe')) { const k = kind(f.contentWindow); if (k) return k; }
+    } catch {}
+  };
+  // Text to edit: the whole text box on a slide, the cell in a sheet, the selection in a document.
+  const current = (api) => {
+    try {
+      const type = kind();
+      if (type === 'spreadsheet') return api.asc_getCellInfo().asc_getText() || '';
+      if (type === 'presentation') api.asc_EditSelectAll();
+      return api.asc_GetSelectedText() || '';
+    } catch { return ''; }
+  };
   const insert = (text) => {
     const api = find();
     if (!api || !text) return;
@@ -307,14 +351,32 @@ addEventListener('DOMContentLoaded', () => {
     close();
   };
   const compose = () => {
-    const box = el('textarea', { placeholder: 'Type here: swipe delete, word selection and suggestions work' });
-    show(box, el('button', { textContent: 'Insert into document', onclick: () => insert(box.value) }), el('button', { textContent: 'Close', onclick: close }));
+    const api = find();
+    const old = api ? current(api) : '';
+    const box = el('textarea', { value: old, placeholder: 'On a slide, tap inside a text box first' });
+    show(box, el('button', { textContent: old ? 'Replace text' : 'Insert', onclick: () => insert(box.value) }), el('button', { textContent: 'Close', onclick: close }));
     box.focus();
   };
+  // Pictures: shrink large photos, then paste into the document.
+  const picker = el('input', { type: 'file', accept: 'image/*', hidden: true });
+  picker.onchange = async () => {
+    const file = picker.files[0]; picker.value = '';
+    const api = find();
+    if (!file || !api) return;
+    try {
+      const img = await createImageBitmap(file);
+      const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const canvas = el('canvas', { width: img.width * scale, height: img.height * scale });
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.85);
+      api.pluginMethod_PasteHtml(`<img src="${url}" width="${Math.min(400, canvas.width)}">`);
+    } catch { alert('Could not add that picture'); }
+  };
+  document.body.append(picker);
   const bar = el('div', { className: 'fx-bar' });
   for (const [label, html, run, cls] of [['Undo', '↶', () => call('asc_Undo', 'Undo')], ['Redo', '↷', () => call('asc_Redo', 'Redo')],
     ['Bold', '<b>B</b>', mark('put_TextPrBold', 'asc_setCellBold')], ['Italic', '<i>I</i>', mark('put_TextPrItalic', 'asc_setCellItalic')],
-    ['Underline', '<u>U</u>', mark('put_TextPrUnderline', 'asc_setCellUnderline')], ['Typing box', '⌨ Type', compose, 'main']]) {
+    ['Underline', '<u>U</u>', mark('put_TextPrUnderline', 'asc_setCellUnderline')], ['Picture', '🖼', () => picker.click()], ['Typing box', '⌨ Type', compose, 'main']]) {
     const b = el('button', { innerHTML: html, onclick: run, className: cls || '' });
     b.setAttribute('aria-label', label);
     b.onpointerdown = (e) => e.preventDefault();
@@ -322,3 +384,12 @@ addEventListener('DOMContentLoaded', () => {
   }
   document.body.append(bar);
 });
+
+addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', `<style>
+.fx-bar button{min-width:40px!important}
+.fx-page{position:absolute;inset:0;overflow:auto;padding:32px 20px 120px;background:var(--bg);animation:fx-in .28s ease-out}
+.fx-page h2{font:700 32px system-ui;margin-bottom:18px!important}
+.fx-page .row{display:block;width:100%;text-align:left;padding:18px!important;margin-bottom:10px!important;border-radius:22px!important;background:var(--tile)!important}
+#folio nav button{background:none!important;color:#fff!important}
+#folio nav button.sel,#folio nav:not(:has(.sel)) button:first-child{background:#fff!important;color:#15131c!important;transform:translateY(-6px)}
+@keyframes fx-in{from{opacity:0;transform:translateX(40px)}}</style>`));
