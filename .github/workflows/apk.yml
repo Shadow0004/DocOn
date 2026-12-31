@@ -1,5 +1,11 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['office-v*']
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -13,5 +19,22 @@ jobs:
         with: { gradle-version: "8.9" }
       - run: sh web.sh
       - run: gradle assembleDebug
+      - name: Package release APK
+        run: |
+          VERSION=$(grep -oE 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
+          test -n "$VERSION"
+          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n1)
+          test -f "$APK"
+          mkdir -p dist-release
+          cp "$APK" "dist-release/FolioOffice-v${VERSION}.apk"
+          (cd dist-release && sha256sum "FolioOffice-v${VERSION}.apk" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
-        with: { name: docon-apk, path: app/build/outputs/apk/debug/*.apk }
+        with: { name: FolioOffice-apk, path: dist-release/* }
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/office-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/FolioOffice-v*.apk
+            dist-release/SHA256SUMS.txt
+          generate_release_notes: true

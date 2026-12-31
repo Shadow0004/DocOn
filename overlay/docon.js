@@ -11,14 +11,38 @@
   .toolbar .box-panels{border-radius:0 0 20px 20px}
   .dropdown-menu,.modal-dialog,.asc-window{border-radius:16px!important}
   input.form-control{border-radius:8px!important}`;
+  const seenDocs = new WeakSet();
+  const seenFrames = new WeakSet();
+  const hookFrame = (f) => {
+    if (!seenFrames.has(f)) {
+      seenFrames.add(f);
+      f.addEventListener('load', () => style(f.contentWindow));
+    }
+    style(f.contentWindow);
+  };
   const style = (win) => {
     try {
-      const d = win.document;
+      const d = win?.document;
+      if (!d) return;
       if (d.head && !d.getElementById('docon')) d.head.append(Object.assign(d.createElement('style'), { id: 'docon', textContent: css }));
-      d.querySelectorAll('iframe').forEach((f) => style(f.contentWindow));
+      if (!seenDocs.has(d) && d.documentElement) {
+        seenDocs.add(d);
+        new MutationObserver((mutations) => {
+          if (d.head && !d.getElementById('docon')) d.head.append(Object.assign(d.createElement('style'), { id: 'docon', textContent: css }));
+          for (const m of mutations) {
+            for (const node of m.addedNodes) {
+              if (node.nodeType !== 1) continue;
+              if (node.localName === 'iframe') hookFrame(node);
+              else node.querySelectorAll?.('iframe').forEach(hookFrame);
+            }
+          }
+        }).observe(d.documentElement, { childList: true, subtree: true });
+      }
+      d.querySelectorAll('iframe').forEach(hookFrame);
     } catch {}
   };
-  setInterval(() => style(window), 700);
+  style(window);
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => style(window), { once: true });
 
   // WebView cannot download blob: links, so hand the bytes to Android.
   const send = (a) => {
@@ -34,3 +58,15 @@
   HTMLAnchorElement.prototype.click = function () { if (!send(this)) click.call(this); };
   addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (a && send(a)) e.preventDefault(); }, true);
 })();
+
+// Home screen: drop the website text and add the native tools.
+addEventListener('DOMContentLoaded', () => {
+  if (!window.Native || !document.getElementById('landing-hero')) return;
+  document.head.insertAdjacentHTML('beforeend', `<style>header.bar,footer.foot,main .section,nav{display:none!important}
+  #folio{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:12px;z-index:99}
+  #folio button{flex:1;min-height:56px;border:0;border-radius:28px;font:600 16px system-ui;color:#fff;background:${window.Native.accent()}}</style>`);
+  const box = Object.assign(document.createElement('div'), { id: 'folio' });
+  for (const [label, run] of [['Scan to PDF', () => window.Native.scan()], ['Read PDF', () => window.Native.readPdf()]])
+    box.append(Object.assign(document.createElement('button'), { textContent: label, onclick: run }));
+  document.body.append(box);
+});
