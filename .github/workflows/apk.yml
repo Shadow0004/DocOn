@@ -18,12 +18,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: sh web.sh
-      - run: gradle assembleDebug
+      - run: gradle assembleRelease
+      - run: sh sign.sh app/build/outputs/apk/release
+        env: { KEYSTORE_B64: '${{ secrets.KEYSTORE_B64 }}', KEYSTORE_PASS: '${{ secrets.KEYSTORE_PASS }}' }
       - name: Package release APK
         run: |
           VERSION=$(grep -oE 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' app/build.gradle.kts | head -n1 | cut -d'"' -f2)
           test -n "$VERSION"
-          APK=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n1)
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n1)
           test -f "$APK"
           mkdir -p dist-release
           cp "$APK" "dist-release/FolioOffice-v${VERSION}.apk"

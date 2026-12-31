@@ -24,7 +24,7 @@ class MainActivity : Activity() {
         pending = state?.getString("pending")?.let(::File)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this).let { assets ->
-                WebViewAssetLoader.PathHandler { path -> assets.handle(when (path) { "" -> "index.html"; "editor" -> "editor.html"; else -> path }) }
+                WebViewAssetLoader.PathHandler { path -> assets.handle(when (path) { "" -> "index.html"; "editor" -> "editor.html"; "history" -> "history.html"; else -> path }) }
             }).build()
         web = WebView(this)
         web.settings.javaScriptEnabled = true
@@ -148,6 +148,7 @@ class MainActivity : Activity() {
                 val ok = try {
                     contentResolver.openOutputStream(uri, "wt")!!.use { out ->
                         src.inputStream().use { it.copyTo(out) }
+                        out.flush()
                     }
                     true
                 } catch (_: Exception) {

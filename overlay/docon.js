@@ -59,14 +59,34 @@
   addEventListener('click', (e) => { const a = e.target.closest?.('a[download]'); if (a && send(a)) e.preventDefault(); }, true);
 })();
 
-// Home screen: drop the website text and add the native tools.
+// Own home screen laid over the editor project's website.
 addEventListener('DOMContentLoaded', () => {
   if (!window.Native || !document.getElementById('landing-hero')) return;
-  document.head.insertAdjacentHTML('beforeend', `<style>header.bar,footer.foot,main .section,nav{display:none!important}
-  #folio{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:12px;z-index:99}
-  #folio button{flex:1;min-height:56px;border:0;border-radius:28px;font:600 16px system-ui;color:#fff;background:${window.Native.accent()}}</style>`);
-  const box = Object.assign(document.createElement('div'), { id: 'folio' });
-  for (const [label, run] of [['Scan to PDF', () => window.Native.scan()], ['Read PDF', () => window.Native.readPdf()]])
-    box.append(Object.assign(document.createElement('button'), { textContent: label, onclick: run }));
-  document.body.append(box);
+  const accent = window.Native.accent();
+  const go = (type) => { location.href = '/editor?locale=en&new=' + type; };
+  const open = () => [...document.querySelectorAll('button,a')].find((e) => !home.contains(e) && e.textContent.trim() === 'Open a file')?.click();
+  const home = Object.assign(document.createElement('div'), { id: 'folio' });
+  home.innerHTML = '<style>#folio{position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:56px 20px 24px;background:#07070b;color:#f4f4f8;font:16px system-ui}#folio h1{font-size:34px;margin:0 0 4px}#folio p.sub{margin:0 0 24px;font-size:13px;opacity:.6}#folio div.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}#folio button{min-height:104px;border:1px solid #ffffff1a;border-radius:24px;background:linear-gradient(145deg,#ffffff14,#ffffff05);color:inherit;font:600 16px system-ui;text-align:left;padding:18px}#folio button.w{grid-column:1/-1;background:' + accent + '}#folio button.c{grid-column:1/-1;min-height:64px;background:linear-gradient(145deg,#ffffff1e,#ffffff0a);border-color:' + accent + '}</style><h1>FolioOffice</h1><p class="sub">v0.2.2 · Offline</p><div class="g"></div>';
+  const grid = home.lastChild;
+  for (const [label, run] of [['Open a file', open], ['New Word', () => go('docx')], ['New Excel', () => go('xlsx')], ['New PowerPoint', () => go('pptx')], ['Scan to PDF', () => window.Native.scan()], ['Read PDF', () => window.Native.readPdf()], ['Saved Documents', () => { location.href = '/history?locale=en'; }]])
+    grid.append(Object.assign(document.createElement('button'), { textContent: label, onclick: run, className: label === 'Open a file' ? 'w' : '' }));
+  document.body.append(home);
+
+  const findContinue = () => [...document.querySelectorAll('button,a')].find((e) => !home.contains(e) && !e.hidden && getComputedStyle(e).display !== 'none' && /continue editing/i.test(e.textContent || ''));
+  let contBtn = null;
+  const syncContinue = () => {
+    const target = findContinue();
+    if (!target || contBtn) return false;
+    contBtn = Object.assign(document.createElement('button'), {
+      textContent: 'Continue Editing',
+      className: 'c',
+      onclick: () => findContinue()?.click(),
+    });
+    grid.prepend(contBtn);
+    return true;
+  };
+  if (!syncContinue()) {
+    const obs = new MutationObserver(() => { if (syncContinue()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
 });
