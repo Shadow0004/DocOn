@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         applySystemBars()
     }
 
-    private fun applySystemBars(mode: String = getTheme()) {
+    private fun applySystemBars(mode: String = getThemeMode()) {
         val dark = when (mode) {
             "dark" -> true
             "light" -> false
@@ -133,11 +133,11 @@ class MainActivity : Activity() {
     }.getOrNull() ?: "0.2.8"
 
     @JavascriptInterface
-    fun getTheme(): String =
+    fun getThemeMode(): String =
         getSharedPreferences("folio_prefs", MODE_PRIVATE).getString("theme", "system") ?: "system"
 
     @JavascriptInterface
-    fun setTheme(mode: String) {
+    fun setThemeMode(mode: String) {
         val normalized = if (mode == "light" || mode == "dark") mode else "system"
         getSharedPreferences("folio_prefs", MODE_PRIVATE).edit().putString("theme", normalized).apply()
         runOnUiThread { applySystemBars(normalized) }

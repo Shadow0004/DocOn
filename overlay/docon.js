@@ -86,7 +86,7 @@ addEventListener('DOMContentLoaded', () => {
   const h = new Date().getHours();
   const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const card = (key, title, sub, cls) => `<button class="card ${cls}" data-k="${key}"><i>${svg(I[key])}</i><span><b>${title}</b><small>${sub}</small></span></button>`;
-  const initTheme = window.Native.getTheme?.() || localStorage.getItem('folio_theme') || 'system';
+  const initTheme = window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
   const home = Object.assign(document.createElement('div'), { id: 'folio' });
   home.dataset.theme = initTheme;
   home.innerHTML = `<style>
@@ -368,7 +368,7 @@ addEventListener('DOMContentLoaded', () => {
 
   const settings = () => {
     const ver = window.Native.appVersion?.() || '0.2.8';
-    const curTheme = document.getElementById('folio')?.dataset.theme || window.Native.getTheme?.() || localStorage.getItem('folio_theme') || 'system';
+    const curTheme = document.getElementById('folio')?.dataset.theme || window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
     const seg = el('div', { className: 'seg' });
     const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([mode, label]) => {
       const btn = el('button', { textContent: label, className: curTheme === mode ? 'on' : '' });
@@ -378,7 +378,7 @@ addEventListener('DOMContentLoaded', () => {
         const f = document.getElementById('folio');
         if (f) f.dataset.theme = mode;
         try { localStorage.setItem('folio_theme', mode); } catch {}
-        window.Native.setTheme?.(mode);
+        window.Native.setThemeMode?.(mode);
       };
       seg.append(btn);
       return btn;
