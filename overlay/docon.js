@@ -183,7 +183,7 @@ addEventListener('DOMContentLoaded', () => {
   const svg = (d, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const logo = '<svg viewBox="0 0 108 108" width="28" height="28" aria-hidden="true"><defs><linearGradient id="folioLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B0D1A"/><stop offset=".55" stop-color="#312E81"/><stop offset="1" stop-color="#6366F1"/></linearGradient></defs><rect width="108" height="108" rx="28" fill="url(#folioLogo)"/><path d="M34,25H67A5,5 0,0 1,72 30V71A5,5 0,0 1,67 76H34A5,5 0,0 1,29 71V30A5,5 0,0 1,34 25Z" fill="#fff" opacity=".24"/><path d="M39,30H65L78,43V77A5,5 0,0 1,73 82H39A5,5 0,0 1,34 77V35A5,5 0,0 1,39 30Z" fill="#fff"/><path d="M65,30V39A4,4 0,0 0,69 43H78Z" fill="#C7D2FE"/><path d="M45,44H66V50H51.5V55.5H62V61H51.5V72H45Z" fill="#312E81"/></svg>';
   const I = { word: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', sheet: 'M4 4h16v16H4zM4 10h16M10 4v16', slide: 'M3 5h18v13H3zM8 9h8v5H8z', scan: 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 100 6 3 3 0 100-6', pdf: 'M4 5c3-1 6 0 8 2 2-2 5-3 8-2v13c-3-1-6 0-8 2-2-2-5-3-8-2zM12 7v13', open: 'M3 6h6l2 2h10v11H3z', saved: 'M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 100-18', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', plus: 'M12 5v14M5 12h14', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z' };
-  const run = { open: () => input.click(), word: () => go('new=docx'), sheet: () => go('new=xlsx'), slide: () => go('new=pptx'), scan: () => window.Native.scan(), pdf: () => window.Native.readPdf() };
+  const run = { open: () => input.click(), word: () => go('new=docx'), sheet: () => go('new=xlsx'), slide: () => go('new=pptx'), scan: () => window.Native.scan(), pdf: () => document.querySelector('#folio input[type=file]')?.click() };
   const h = new Date().getHours();
   const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const card = (key, title, sub, cls) => `<button class="card ${cls}" data-k="${key}"><i>${svg(I[key])}</i><span><b>${title}</b><small>${sub}</small></span></button>`;
@@ -1766,7 +1766,7 @@ addEventListener('DOMContentLoaded', () => {
 
   let widenPoll = 0;
   const widenWord = () => {
-    if (wide || !insideEditor('documenteditor')) return;
+    if (wide || !['documenteditor', 'spreadsheeteditor', 'presentationeditor'].some((n) => insideEditor(n))) return;
     if (!find()) return;
     clearInterval(widenPoll);
     widenPoll = 0;
@@ -1779,7 +1779,8 @@ addEventListener('DOMContentLoaded', () => {
       vp.name = 'viewport';
       document.head.prepend(vp);
     }
-    vp.setAttribute('content', 'width=720');
+    const k = (phone / 720).toFixed(4);
+    vp.setAttribute('content', `width=720, initial-scale=${k}, minimum-scale=${k}, maximum-scale=${k}, user-scalable=no`);
     const z = Math.max(1, 720 / phone);
     document.documentElement.style.setProperty('--fx-z', z.toFixed(4));
     scheduleWordFit(350);
@@ -1875,8 +1876,25 @@ addEventListener('DOMContentLoaded', () => {
     writeCellValue(a, field.value, ref(a));
   };
 
+  const closeParens = (raw) => {
+    const t = String(raw ?? '').trim();
+    if (!t.startsWith('=')) return raw;
+    let open = 0;
+    let inStr = false;
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (ch === '"') inStr = !inStr;
+      else if (!inStr) {
+        if (ch === '(') open++;
+        else if (ch === ')' && open > 0) open--;
+      }
+    }
+    return open > 0 ? t + ')'.repeat(open) : raw;
+  };
+
   const writeCellValue = (api, val, cellRef) => {
-    if (!api) return;
+    if (!api) return val;
+    val = closeParens(val);
     if (val) {
       api.pluginMethod_PasteText?.(val);
     } else {
@@ -1885,6 +1903,7 @@ addEventListener('DOMContentLoaded', () => {
     }
     if (cellRef) cache[cellRef] = val;
     api.asc_closeCellEditor?.();
+    return val;
   };
 
   const render = (a) => {
@@ -1927,7 +1946,7 @@ addEventListener('DOMContentLoaded', () => {
         const now = ref(api);
         const n = /^([A-Z]+)(\d+)$/.exec(now);
         if (input.value !== input.dataset.old) {
-          writeCellValue(api, input.value, now);
+          input.value = writeCellValue(api, input.value, now);
         }
         if (down && n) api.asc_findCell?.(n[1] + (+n[2] + 1));
         setTimeout(() => {
@@ -1983,7 +2002,7 @@ addEventListener('DOMContentLoaded', () => {
         else if (t.dataset.ref && api) {
           const cur = ref(api);
           if (input.value !== input.dataset.old) {
-            writeCellValue(api, input.value, cur);
+            input.value = writeCellValue(api, input.value, cur);
           }
           api.asc_findCell?.(t.dataset.ref);
           setTimeout(() => {
@@ -2145,3 +2164,23 @@ addEventListener('DOMContentLoaded', () => {
     setInterval(() => hook(window), 700);
   });
 })();
+
+// Keep the floating toolbar out of the way of the File menu and the PDF viewer.
+addEventListener('DOMContentLoaded', () => {
+  if (!location.pathname.startsWith('/editor')) return;
+  const look = (w) => {
+    try {
+      if (/pdfeditor/.test(w.location.pathname)) return true;
+      const menu = w.document.getElementById('file-menu-panel');
+      if (menu && menu.getBoundingClientRect().width > 0 && w.getComputedStyle(menu).display !== 'none') return true;
+      return [...w.document.querySelectorAll('iframe')].some((f) => look(f.contentWindow));
+    } catch { return false; }
+  };
+  setInterval(() => {
+    const bar = document.querySelector('.fx-bar');
+    if (bar) bar.style.display = look(window) || /\.pdf$/i.test(document.title) ? 'none' : '';
+  }, 300);
+});
+
+// Scale the Excel typing grid like the other panels in the wide layout.
+addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>#fx-grid{zoom:var(--fx-z,1)}</style>'));

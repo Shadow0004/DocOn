@@ -2,9 +2,9 @@ plugins { id("com.android.application") version "8.7.3"; id("org.jetbrains.kotli
 android {
     namespace = "app.docon"
     compileSdk = 35
-    defaultConfig { applicationId = "app.docon.suite"; minSdk = 26; targetSdk = 34; versionCode = 13; versionName = "0.4.0" }
+    defaultConfig { applicationId = "app.docon.suite"; minSdk = 26; targetSdk = 34; versionCode = 14; versionName = "0.4.1" }
     // Keep asset files and folders that start with "_"
-    androidResources { noCompress += listOf("wasm", "br", "js"); ignoreAssetsPattern = "!.svn:!.git:!CVS" }
+    androidResources { noCompress += listOf("wasm", "br"); ignoreAssetsPattern = "!.svn:!.git:!CVS" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }
