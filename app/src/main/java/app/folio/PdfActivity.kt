@@ -1,4 +1,4 @@
-package app.docon
+package app.folio
 
 import android.app.Activity
 import android.graphics.Bitmap

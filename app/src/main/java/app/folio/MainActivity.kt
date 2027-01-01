@@ -1,4 +1,4 @@
-package app.docon
+package app.folio
 
 import android.app.Activity
 import android.content.Intent
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
                 val resp = loader.shouldInterceptRequest(r.url) ?: return null
                 val path = r.url.path?.lowercase(Locale.US) ?: ""
                 val isStatic = path.endsWith(".wasm") || path.endsWith(".wasm.br") ||
-                    (path.endsWith(".js") && !path.endsWith("/docon.js")) ||
+                    (path.endsWith(".js") && !path.endsWith("/foliooffice.js")) ||
                     path.endsWith(".mjs") || path.endsWith(".css") ||
                     path.endsWith(".woff2") || path.endsWith(".woff") || path.endsWith(".ttf") ||
                     path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") ||
@@ -210,7 +210,7 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.3.0"
+    }.getOrNull() ?: "0.5.0"
 
     @JavascriptInterface
     fun getThemeMode(): String =

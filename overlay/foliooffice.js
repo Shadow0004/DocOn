@@ -797,7 +797,7 @@ addEventListener('DOMContentLoaded', () => {
   .fx-sheet button:disabled{opacity:.5}
   .fx-sheet .sub{margin:4px 0 14px;opacity:.7;font-size:13px}
   .fx-sheet .lbl{margin:12px 0 8px;opacity:.75;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
-  .fx-sheet .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:4px;border-radius:18px;background:var(--fx-card);border:1px solid var(--fx-border);margin-bottom:14px}
+  .fx-sheet .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;padding:4px;border-radius:18px;background:var(--fx-card);border:1px solid var(--fx-border);margin-bottom:14px}
   .fx-sheet .seg button{margin:0;padding:10px 4px;border-radius:14px;background:none;font-size:12.5px;font-weight:600;color:var(--fx-fg);opacity:.72}
   .fx-sheet .seg button.on{background:var(--fx-accent);color:var(--fx-on-pri);opacity:1}
   .fx-sheet .stat{margin:12px 0 6px;font-size:14px}
@@ -925,17 +925,20 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   // Recent files: deduplicated by normalized filename, newest first, with timestamps, file sizes, and format chips.
-  const recent = () => {
+  const recent = async () => {
+    const pdfs = await window.__folioPdfs();
     const list = document.querySelector('#folio .fx-recent .fx-list');
     if (!list) return;
     const render = (...nodes) => { list.replaceChildren(...nodes); };
     const none = () => render(el('p', { className: 'empty', textContent: 'No recent files yet.' }));
     const req = indexedDB.open('document-history');
     req.onupgradeneeded = () => req.transaction.abort();
-    req.onerror = none;
+    const pdfOnly = () => (pdfs.length ? render(...pdfs.map((d) => el('button', { className: 'row rec-row', onclick: () => window.__folioOpenPdf(d.file) },
+      el('span', { className: 'rec-info' }, el('b', { textContent: d.title })), el('span', { className: 'rec-badge rec-pdf', textContent: 'PDF' })))) : none());
+    req.onerror = pdfOnly;
     req.onsuccess = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains('docs')) { db.close(); return none(); }
+      if (!db.objectStoreNames.contains('docs')) { db.close(); return pdfOnly(); }
       const stores = db.objectStoreNames.contains('blobs') ? ['docs', 'blobs'] : ['docs'];
       const tx = db.transaction(stores, 'readonly');
       const docsStore = tx.objectStore('docs');
@@ -943,7 +946,7 @@ addEventListener('DOMContentLoaded', () => {
       const all = docsStore.getAll();
       all.onerror = () => { db.close(); none(); };
       all.onsuccess = async () => {
-        const docs = all.result || [];
+        const docs = [...(all.result || []), ...pdfs];
         if (!docs.length) { db.close(); return none(); }
         const tsOf = (d) => Math.max(Number(d.updatedAt) || 0, Number(d.lastOpenedAt) || 0, Number(d.createdAt) || 0);
         const sorted = [...docs].sort((x, y) => tsOf(y) - tsOf(x));
@@ -993,6 +996,7 @@ addEventListener('DOMContentLoaded', () => {
             el('span', { className: `rec-badge rec-${ext.toLowerCase()}`, textContent: ext }),
           );
           btn.onclick = async () => {
+            if (d.file) return window.__folioOpenPdf(d.file);
             const dups = dupMap.get(norm) || [];
             if (dups.length) await Promise.race([pruneHistoryIds(dups), new Promise((r) => setTimeout(r, 150))]);
             location.href = '/editor?locale=en&saved=' + encodeURIComponent(d.id);
@@ -1018,7 +1022,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const settings = () => {
-    const ver = window.Native.appVersion?.() || '0.3.0';
+    const ver = window.Native.appVersion?.() || '0.5.0';
     const curTheme = window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
     const seg = el('div', { className: 'seg' });
     const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark'], ['dynamic', 'Dynamic']].map(([mode, label]) => {
@@ -1043,11 +1047,23 @@ addEventListener('DOMContentLoaded', () => {
     const dlBtn = el('button', { className: 'pri', hidden: true, textContent: 'Download & Install' });
     const closeBtn = el('button', { textContent: 'Close', onclick: close });
     const act = el('div', { className: 'act' }, checkBtn, dlBtn, closeBtn);
+    const autoSeg = el('div', { className: 'seg' });
+    [['0', 'Manual'], ['1', 'Automatic']].forEach(([v, label]) => {
+      const b = el('button', { textContent: label, className: (window.__folioAuto() ? '1' : '0') === v ? 'on' : '' });
+      b.onclick = () => {
+        try { localStorage.setItem('folio_auto_type', v); } catch {}
+        autoSeg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      };
+      autoSeg.append(b);
+    });
+    setTimeout(() => [seg, autoSeg].forEach(window.__folioSlide));
     show('settings',
       el('b', { textContent: `FolioOffice v${ver}` }),
       el('p', { className: 'sub', textContent: 'Editor runs 100% offline' }),
       el('div', { className: 'lbl', textContent: 'Personalization · Appearance' }),
       seg,
+      el('div', { className: 'lbl', textContent: 'Type box opening' }),
+      autoSeg,
       prog,
       stat,
       act,
@@ -1675,7 +1691,7 @@ addEventListener('DOMContentLoaded', () => {
             }
             lastAuto = Date.now();
             if (wide && kind() === 'document' && !userPinched) scheduleWordFit(250);
-            compose();
+            if (window.__folioAuto()) compose();
           }, 210);
         }, { passive: true, capture: true });
 
@@ -1766,7 +1782,7 @@ addEventListener('DOMContentLoaded', () => {
 
   let widenPoll = 0;
   const widenWord = () => {
-    if (wide || !['documenteditor', 'spreadsheeteditor', 'presentationeditor'].some((n) => insideEditor(n))) return;
+    if (wide || !['documenteditor', 'spreadsheeteditor', 'presentationeditor', 'pdfeditor'].some((n) => insideEditor(n))) return;
     if (!find()) return;
     clearInterval(widenPoll);
     widenPoll = 0;
@@ -1907,6 +1923,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const render = (a) => {
+    if (!box && !window.__folioManual && !window.__folioAuto()) return;
     if (isMenuOpen()) return;
     const at = ref(a);
     const m = /^([A-Z]+)(\d+)$/.exec(at);
@@ -2047,6 +2064,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   window.__folioGrid = (a) => {
+    window.__folioManual = true; setTimeout(() => { window.__folioManual = false; });
     dismissed = '';
     bar = false;
     render(a);
@@ -2154,7 +2172,7 @@ addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {
               const api = w.Asc?.editor || w.editor;
               const kind = /presentation/.test(w.location.pathname) ? 'presentation' : /documenteditor/.test(w.location.pathname) ? 'document' : '';
-              if (api && kind) window.__folioType(api, kind);
+              if (api && kind && window.__folioAuto()) window.__folioType(api, kind);
             }, 300);
           }, { capture: true, passive: true });
         }
@@ -2184,3 +2202,86 @@ addEventListener('DOMContentLoaded', () => {
 
 // Scale the Excel typing grid like the other panels in the wide layout.
 addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>#fx-grid{zoom:var(--fx-z,1)}</style>'));
+
+// Type box opens by itself only if the person chooses that in Settings.
+window.__folioAuto = () => { try { return localStorage.getItem('folio_auto_type') === '1'; } catch { return false; } };
+// Sliding pill for the choices in Settings.
+window.__folioSlide = (seg) => {
+  const pill = document.createElement('i'); pill.className = 'slide'; seg.prepend(pill);
+  const move = () => { const on = seg.querySelector('button.on'); if (on) Object.assign(pill.style, { width: on.offsetWidth + 'px', height: on.offsetHeight + 'px', transform: `translate(${on.offsetLeft}px, ${on.offsetTop}px)` }); };
+  seg.addEventListener('click', () => setTimeout(move));
+  move();
+};
+addEventListener('DOMContentLoaded', () => {
+  document.head.insertAdjacentHTML('beforeend', '<style>.seg{position:relative}.seg .slide{position:absolute;left:0;top:0;border-radius:14px;background:var(--fx-accent,var(--accent,#5b4bd6));transition:transform .28s cubic-bezier(.3,1.3,.5,1),width .28s}.seg button{position:relative;z-index:1}.seg .slide~button.on{background:transparent!important;color:var(--fx-on-pri,#fff)!important}</style>');
+  if (!location.pathname.startsWith('/editor')) return;
+  // "More" with the keyboard open: close the keyboard first, then open the menu.
+  const hooked = new WeakSet();
+  const hook = (w) => {
+    try {
+      const d = w.document;
+      if (!hooked.has(d)) {
+        hooked.add(d);
+        d.addEventListener('touchstart', (e) => {
+          const more = e.target.closest?.('.btn-more, .btn-more-vertical');
+          const view = window.visualViewport;
+          if (!more || !view || view.height * view.scale > screen.height * 0.7) return;
+          e.preventDefault(); e.stopPropagation();
+          d.activeElement?.blur(); document.activeElement?.blur();
+          setTimeout(() => more.click(), 600);
+        }, { capture: true, passive: false });
+      }
+      d.querySelectorAll('iframe').forEach((f) => hook(f.contentWindow));
+    } catch {}
+  };
+  setInterval(() => hook(window), 800);
+});
+
+// PDFs are view-only, so the editor keeps no history for them. Keep the last ten here.
+(() => {
+  const open = (name, store) => new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(store);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const done = (tx) => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error); });
+  window.__folioPdfs = async () => {
+    try {
+      const db = await open('folio-pdfs', 'files');
+      const req = db.transaction('files').objectStore('files').getAll();
+      await done(req.transaction); db.close();
+      return req.result.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    } catch { return []; }
+  };
+  const remember = async (file) => {
+    const db = await open('folio-pdfs', 'files');
+    const tx = db.transaction('files', 'readwrite'), files = tx.objectStore('files');
+    files.put({ id: 'pdf:' + file.name, title: file.name, ext: 'pdf', size: file.size, updatedAt: Date.now(), file }, file.name);
+    const all = files.getAll();
+    all.onsuccess = () => all.result.sort((a, b) => b.updatedAt - a.updatedAt).slice(10).forEach((d) => files.delete(d.title));
+    await done(tx); db.close();
+  };
+  window.__folioOpenPdf = async (file) => {
+    try {
+      await remember(file);
+      const db = await open('document-handoff', 'files');
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(file, 'pending');
+      await done(tx); db.close();
+      location.href = '/editor?locale=en&open=local';
+    } catch { alert('Could not open the PDF'); }
+  };
+  // Record a picked PDF before the normal open handler moves to the editor.
+  const recorded = new WeakSet();
+  addEventListener('change', (e) => {
+    const input = e.target, file = input?.type === 'file' && input.files?.[0];
+    if (!file || !/\.pdf$/i.test(file.name) || recorded.has(e)) return;
+    e.stopImmediatePropagation();
+    remember(file).catch(() => {}).then(() => {
+      const again = new Event('change', { bubbles: true });
+      recorded.add(again);
+      input.dispatchEvent(again);
+    });
+  }, true);
+})();

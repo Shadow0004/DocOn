@@ -14,10 +14,10 @@ grep -q 'onRequestSaveAs' lib/onlyoffice-editor.ts
 sed -i "s/if (!worker) return false;/if (!worker || location.hostname === 'appassets.androidplatform.net') return false;/" lib/offline-worker-control.ts
 grep -q "appassets.androidplatform.net" lib/offline-worker-control.ts
 pnpm run build
-cp ../overlay/docon.js LICENSE NOTICE dist/
-sed -i 's#<head>#<head><script src="/docon.js"></script>#' dist/index.html dist/editor.html dist/history.html
+cp ../overlay/foliooffice.js LICENSE NOTICE dist/
+sed -i 's#<head>#<head><script src="/foliooffice.js"></script>#' dist/index.html dist/editor.html dist/history.html
 # Our own start page replaces the project's website, with consistent viewport metadata on Home and Recent
-printf '%s' '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>FolioOffice</title><style>html,body{margin:0;overflow:hidden;background:#121116}</style><script src="/docon.js"></script></head><body><div id="landing-hero"></div></body></html>' > dist/index.html
+printf '%s' '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>FolioOffice</title><style>html,body{margin:0;overflow:hidden;background:#121116}</style><script src="/foliooffice.js"></script></head><body><div id="landing-hero"></div></body></html>' > dist/index.html
 node -e 'const fs=require("fs");for(const f of ["dist/index.html","dist/history.html"]){const v="<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, viewport-fit=cover\">";let s=fs.readFileSync(f,"utf8");s=/<meta[^>]*name=.?viewport/i.test(s)?s.replace(/<meta[^>]*name=.?viewport[^>]*>/i,v):s.replace(/<head>/i,"<head>"+v);fs.writeFileSync(f,s)}'
 grep -q 'viewport-fit=cover' dist/index.html
 grep -q 'viewport-fit=cover' dist/history.html

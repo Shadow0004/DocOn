@@ -1,8 +1,8 @@
 plugins { id("com.android.application") version "8.7.3"; id("org.jetbrains.kotlin.android") version "2.0.21" }
 android {
-    namespace = "app.docon"
+    namespace = "app.folio"
     compileSdk = 35
-    defaultConfig { applicationId = "app.docon.suite"; minSdk = 26; targetSdk = 34; versionCode = 14; versionName = "0.4.1" }
+    defaultConfig { applicationId = "app.folio.suite"; minSdk = 26; targetSdk = 34; versionCode = 15; versionName = "0.5.0" }
     // Keep asset files and folders that start with "_"
     androidResources { noCompress += listOf("wasm", "br"); ignoreAssetsPattern = "!.svn:!.git:!CVS" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
