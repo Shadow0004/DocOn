@@ -193,16 +193,16 @@ addEventListener('DOMContentLoaded', () => {
   const home = Object.assign(document.createElement('div'), { id: 'folio' });
   home.innerHTML = `<style>
   #folio{
-    --bg:#f4f2f8;--fg:#15131c;--tile:#ffffff;--tile-border:#00000014;--accent:${baseAccent};--on-primary:#ffffff;
+    --bg:#f4f2f8;--fg:#15131c;--muted:#15131c99;--tile:#ffffff;--tile-border:#00000014;--accent:${baseAccent};--on-primary:#ffffff;
     --pill-bg:#0000000d;--gear-bg:#0000000d;
     --nav-track:#ffffff;--nav-border:#00000014;--nav-shadow:0 10px 28px #0000001f;--nav-pill:#15131c;--nav-active-fg:#ffffff;--nav-inactive-fg:#15131c99;
     position:fixed;inset:0;z-index:2147483647;background:var(--bg);color:var(--fg);font:15px system-ui
   }
   #folio *{box-sizing:border-box;margin:0;padding:0}#folio button{border:0;font:inherit;color:inherit;background:none;transition:transform .15s}#folio button:active{transform:scale(.95)}
-  #folio .fx-vp{position:relative;width:100%;height:100%;overflow:hidden}
+  #folio .fx-vp{position:relative;width:100%;height:100%;overflow:hidden;touch-action:pan-y}
   #folio .fx-track{display:flex;width:200%;height:100%;transition:transform .34s cubic-bezier(0.22,1,0.36,1);will-change:transform}
   #folio.recent .fx-track{transform:translateX(-50%)}
-  #folio .fx-pane{width:50%;height:100%;overflow:auto;padding:28px 20px 190px;scrollbar-width:none;-ms-overflow-style:none}#folio .fx-pane::-webkit-scrollbar{display:none}
+  #folio .fx-pane{width:50%;height:100%;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;padding:28px 20px 190px;scrollbar-width:none;-ms-overflow-style:none}#folio .fx-pane::-webkit-scrollbar{display:none}
   #folio .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
   #folio .top-r{display:flex;align-items:center;gap:8px}
   #folio .brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--accent);letter-spacing:.04em}
@@ -226,7 +226,11 @@ addEventListener('DOMContentLoaded', () => {
   #folio .upd-prog span{display:block;height:100%;width:45%;border-radius:99px;background:var(--accent);transition:width .16s ease}
   #folio .upd-prog.indet span{animation:fxHomeSlide 1.25s cubic-bezier(.4,0,.2,1) infinite}
   #folio h1{font:300 40px/1.1 system-ui;margin-top:22px;color:inherit}#folio h1 strong{display:block;font-weight:700}
-  #folio .date{opacity:.55;margin:10px 0 22px}
+  #folio .date{opacity:.55;margin:10px 0 6px}
+  #folio .qotd{margin:0 0 20px;font-size:13px;line-height:1.4;color:var(--muted);cursor:pointer;user-select:none;transition:opacity .18s ease}
+  #folio .qotd.fade{opacity:0}
+  #folio .qotd .q-txt{font-style:italic}
+  #folio .qotd .q-by{font-style:normal;font-size:12px;opacity:.75;margin-left:6px}
   #folio .bento{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   #folio .card{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;min-height:128px;padding:16px;border-radius:30px;background:var(--tile);animation:rise .45s both}
   #folio .card i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:#15131c}
@@ -246,22 +250,22 @@ addEventListener('DOMContentLoaded', () => {
   #folio .fx-recent .rec-badge.rec-pdf{background:#ef444424;color:#dc2626}
   #folio .fx-recent .empty{opacity:.65;padding:8px 0}
   #folio nav{display:flex!important;position:absolute;left:18px;bottom:20px;gap:4px;padding:6px;border-radius:99px;background:var(--nav-track);border:1px solid var(--nav-border);color:var(--nav-inactive-fg);box-shadow:var(--nav-shadow);touch-action:none;user-select:none}
-  #folio nav .nav-pill{position:absolute;left:6px;top:6px;width:54px;height:46px;border-radius:99px;background:var(--nav-pill);transition:transform .34s cubic-bezier(0.22,1,0.36,1);pointer-events:none}
+  #folio nav .nav-pill{position:absolute;left:6px;top:6px;width:132px;height:54px;border-radius:99px;background:var(--nav-pill);transition:transform .32s cubic-bezier(0.22,1,0.36,1),width .32s cubic-bezier(0.22,1,0.36,1);pointer-events:none}
   #folio.recent nav .nav-pill{transform:translateX(58px)}
-  #folio nav button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:54px;height:46px;border-radius:99px;color:var(--nav-inactive-fg);transition:color .22s ease}
-  #folio nav button svg{width:20px;height:20px;flex:none;transition:width .18s ease,height .18s ease}
-  #folio nav:not(.scrubbing) button.sel svg{width:18px;height:18px}
-  #folio nav button::after{font:600 9.5px/1 system-ui;opacity:0;max-height:0;overflow:hidden;transform:translateY(2px);transition:opacity .18s ease,transform .18s ease,max-height .18s ease;pointer-events:none;white-space:nowrap}
-  #folio nav button[data-tab="home"]::after{content:"Home"}
-  #folio nav button[data-tab="saved"]::after{content:"Recent"}
-  #folio nav:not(.scrubbing) button.sel::after{opacity:1;max-height:12px;transform:translateY(0)}
-  #folio nav.scrubbing button.sel::after{opacity:0!important;max-height:0!important}
+  #folio nav button{position:relative;z-index:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;width:54px;height:54px;border-radius:99px;color:var(--nav-inactive-fg);transition:color .22s ease;white-space:nowrap}
+  #folio nav button.sel{width:132px;gap:8px;color:var(--nav-active-fg)}
+  #folio nav button svg{width:22px;height:22px;flex:none}
+  #folio nav button::after{font:800 13px/1 system-ui;text-transform:uppercase;letter-spacing:.08em;opacity:0;max-width:0;overflow:hidden;transition:opacity .18s ease,max-width .18s ease;pointer-events:none}
+  #folio nav button[data-tab="home"]::after{content:"HOME"}
+  #folio nav button[data-tab="saved"]::after{content:"RECENT"}
+  #folio nav:not(.scrubbing) button.sel::after{opacity:1;max-width:88px}
+  #folio nav.scrubbing button.sel{gap:0!important}
+  #folio nav.scrubbing button.sel::after{opacity:0!important;max-width:0!important}
   #folio nav button:active{transform:none}
-  #folio nav button.sel{color:var(--nav-active-fg)}
   #folio nav.scrub .nav-pill,#folio nav.scrubbing .nav-pill,#folio .fx-track.scrub{transition:none!important}
   @media(prefers-color-scheme:dark){
     #folio:not([data-theme="light"]):not([data-theme="dynamic-light"]):not([data-theme="dynamic-dark"]){
-      --bg:#121116;--fg:#f4f2f8;--tile:#211f29;--tile-border:#ffffff1a;--pill-bg:#ffffff12;--gear-bg:#ffffff14;
+      --bg:#121116;--fg:#f4f2f8;--muted:#ffffff9e;--tile:#211f29;--tile-border:#ffffff1a;--pill-bg:#ffffff12;--gear-bg:#ffffff14;
       --nav-track:#23202e;--nav-border:#ffffff1a;--nav-shadow:0 8px 24px #0008;--nav-pill:#ffffff;--nav-active-fg:#15131c;--nav-inactive-fg:#ffffffa6
     }
     #folio:not([data-theme="light"]):not([data-theme="dynamic-light"]) .top-r .pill.online{color:#4ade80}
@@ -275,7 +279,7 @@ addEventListener('DOMContentLoaded', () => {
     #folio:not([data-theme="light"]):not([data-theme="dynamic-light"]) .rec-badge.rec-pdf{color:#fca5a5}
   }
   #folio[data-theme="dark"]{
-    --bg:#121116;--fg:#f4f2f8;--tile:#211f29;--tile-border:#ffffff1a;--pill-bg:#ffffff12;--gear-bg:#ffffff14;
+    --bg:#121116;--fg:#f4f2f8;--muted:#ffffff9e;--tile:#211f29;--tile-border:#ffffff1a;--pill-bg:#ffffff12;--gear-bg:#ffffff14;
     --nav-track:#23202e;--nav-border:#ffffff1a;--nav-shadow:0 8px 24px #0008;--nav-pill:#ffffff;--nav-active-fg:#15131c;--nav-inactive-fg:#ffffffa6
   }
   #folio[data-theme="dark"] .top-r .pill.online{color:#4ade80}
@@ -309,10 +313,11 @@ addEventListener('DOMContentLoaded', () => {
     <div class="upd-banner" hidden><div class="upd-top"><div><b class="upd-title">Update available</b><small class="upd-sub"></small></div><button class="upd-x" aria-label="Dismiss update">✕</button></div><div class="upd-prog" hidden><span></span></div><div class="upd-act"><button class="upd-btn">Download &amp; Install</button></div></div>
     <h1>${hello}<strong>Let’s get to work</strong></h1>
     <p class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <p class="qotd" role="button" tabindex="0"><span class="q-txt"></span><span class="q-by"></span></p>
     <div class="bento">${card('open', 'Open a file', 'Word, Excel, PowerPoint, PDF', 'hero')}${card('word', 'Document', 'New Word file', 'tall')}${card('sheet', 'Sheet', 'New Excel file', 'lime')}${card('slide', 'Slides', 'New deck', 'pink')}</div></main>
     <section class="fx-pane fx-recent"><h2>Recent</h2><div class="fx-list"></div></section>
   </div></div>
-  <nav><span class="nav-pill" aria-hidden="true"></span><button class="sel" data-tab="home" aria-label="Home">${svg(I.home, 20)}</button><button data-tab="saved" aria-label="Recent">${svg(I.saved, 20)}</button></nav>
+  <nav><span class="nav-pill" aria-hidden="true"></span><button class="sel" data-tab="home" aria-label="Home">${svg(I.home, 22)}</button><button data-tab="saved" aria-label="Recent">${svg(I.saved, 22)}</button></nav>
   <div class="shade"></div>
   <button class="cam" aria-label="Scan" data-k="scan">${svg(I.scan)}</button>
   <div class="dial">${[['slide', 'Slides'], ['sheet', 'Sheet'], ['word', 'Document'], ['scan', 'Scan to PDF'], ['pdf', 'Read PDF'], ['open', 'Open file']].map(([k, t]) => `<button data-k="${k}">${svg(I[k])}${t}</button>`).join('')}</div>
@@ -320,7 +325,7 @@ addEventListener('DOMContentLoaded', () => {
 
   const applyTheme = (mode) => {
     const m = mode || window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
-    const propKeys = ['--bg', '--fg', '--tile', '--tile-border', '--accent', '--on-primary', '--pill-bg', '--gear-bg', '--nav-track', '--nav-border', '--nav-shadow', '--nav-pill', '--nav-active-fg', '--nav-inactive-fg'];
+    const propKeys = ['--bg', '--fg', '--muted', '--tile', '--tile-border', '--accent', '--on-primary', '--pill-bg', '--gear-bg', '--nav-track', '--nav-border', '--nav-shadow', '--nav-pill', '--nav-active-fg', '--nav-inactive-fg'];
     for (const k of propKeys) home.style.removeProperty(k);
     if (m === 'dynamic') {
       let dyn = {};
@@ -329,6 +334,7 @@ addEventListener('DOMContentLoaded', () => {
         home.dataset.theme = dyn.dark ? 'dynamic-dark' : 'dynamic-light';
         home.style.setProperty('--bg', dyn.bg);
         home.style.setProperty('--fg', dyn.text);
+        home.style.setProperty('--muted', dyn.muted);
         home.style.setProperty('--tile', dyn.surface);
         home.style.setProperty('--tile-border', dyn.border);
         home.style.setProperty('--accent', dyn.primary);
@@ -353,19 +359,33 @@ addEventListener('DOMContentLoaded', () => {
   window.__folioApplyHomeTheme = applyTheme;
   applyTheme(initTheme);
 
+  const vp = home.querySelector('.fx-vp');
   const nav = home.querySelector('nav');
   const track = home.querySelector('.fx-track');
   const navPill = nav.querySelector('.nav-pill');
   const navBtns = [...nav.querySelectorAll('button')];
   const loadRecent = () => home.dispatchEvent(new CustomEvent('folio:recent'));
+  const syncPill = () => {
+    const active = nav.querySelector('button.sel') || navBtns[0];
+    if (!active) return;
+    const baseLeft = 6;
+    const offset = Math.max(0, active.offsetLeft - baseLeft);
+    const width = active.offsetWidth || 132;
+    navPill.style.width = `${width}px`;
+    navPill.style.transform = `translateX(${offset}px)`;
+  };
   const setTab = (key) => {
     const isRecent = key === 'saved';
     home.classList.toggle('recent', isRecent);
     navBtns[0].classList.toggle('sel', !isRecent);
     navBtns[1].classList.toggle('sel', isRecent);
+    requestAnimationFrame(syncPill);
     if (isRecent) loadRecent();
   };
   home._setTab = setTab;
+  requestAnimationFrame(syncPill);
+  addEventListener('resize', () => requestAnimationFrame(syncPill));
+  document.fonts?.ready?.then(() => requestAnimationFrame(syncPill)).catch(() => {});
 
   let scrub = null;
   const setScrubbing = (on) => {
@@ -387,8 +407,9 @@ addEventListener('DOMContentLoaded', () => {
       if (!scrub.loaded) { scrub.loaded = true; loadRecent(); }
     }
     const r = nav.getBoundingClientRect();
-    const p = Math.max(0, Math.min(1, (clientX - r.left - 33) / 58));
+    const p = Math.max(0, Math.min(1, (clientX - r.left - 72) / 58));
     scrub.p = p;
+    navPill.style.width = '132px';
     navPill.style.transform = `translateX(${(p * 58).toFixed(2)}px)`;
     navBtns[0].classList.toggle('sel', p < 0.5);
     navBtns[1].classList.toggle('sel', p >= 0.5);
@@ -408,7 +429,6 @@ addEventListener('DOMContentLoaded', () => {
     scrub = null;
     setScrubbing(false);
     if (!wasMoved) return;
-    navPill.style.transform = '';
     track.style.transform = '';
     setTab(p >= 0.5 ? 'saved' : 'home');
     nav._skipClick = Date.now();
@@ -417,6 +437,167 @@ addEventListener('DOMContentLoaded', () => {
   nav.addEventListener('pointercancel', endScrub);
   nav.addEventListener('touchend', () => endScrub());
   nav.addEventListener('touchcancel', () => endScrub());
+
+  // Full-page horizontal swipe anywhere on Home / Recent viewport.
+  let pageSwipe = null;
+  let lastPageSwipeAt = 0;
+  vp.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    if (home.classList.contains('on') || window.__folioSheetOpen?.()) return;
+    if (e.target?.closest?.('nav')) return;
+    pageSwipe = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      dx: 0,
+      t0: Date.now(),
+      locked: null,
+      loaded: false,
+      p0: home.classList.contains('recent') ? 1 : 0,
+      p: home.classList.contains('recent') ? 1 : 0,
+    };
+  }, true);
+  vp.addEventListener('pointermove', (e) => {
+    if (!pageSwipe || e.pointerId !== pageSwipe.id) return;
+    if (home.classList.contains('on') || window.__folioSheetOpen?.()) {
+      setScrubbing(false);
+      track.style.transform = '';
+      syncPill();
+      pageSwipe = null;
+      return;
+    }
+    const dx = e.clientX - pageSwipe.x0;
+    const dy = e.clientY - pageSwipe.y0;
+    pageSwipe.dx = dx;
+    if (pageSwipe.locked === 'v') return;
+    if (pageSwipe.locked === null) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        pageSwipe.locked = 'h';
+        setScrubbing(true);
+        if (!pageSwipe.loaded) { pageSwipe.loaded = true; loadRecent(); }
+      } else if (Math.abs(dy) > 12) {
+        pageSwipe.locked = 'v';
+        return;
+      } else {
+        return;
+      }
+    }
+    const w = Math.max(1, vp.clientWidth || window.innerWidth || 360);
+    const p = Math.max(0, Math.min(1, pageSwipe.p0 - dx / w));
+    pageSwipe.p = p;
+    track.style.transform = `translateX(${(-50 * p).toFixed(2)}%)`;
+    navPill.style.width = '132px';
+    navPill.style.transform = `translateX(${(p * 58).toFixed(2)}px)`;
+    navBtns[0].classList.toggle('sel', p < 0.5);
+    navBtns[1].classList.toggle('sel', p >= 0.5);
+  }, { passive: true, capture: true });
+  const endPageSwipe = (e) => {
+    if (!pageSwipe || (e?.pointerId !== undefined && e.pointerId !== pageSwipe.id)) return;
+    const sw = pageSwipe;
+    pageSwipe = null;
+    if (sw.locked !== 'h') return;
+    setScrubbing(false);
+    track.style.transform = '';
+    const dt = Math.max(1, Date.now() - sw.t0);
+    const fast = Math.abs(sw.dx) / dt > 0.35;
+    let target = sw.p0 >= 0.5 ? 'saved' : 'home';
+    if (Math.abs(sw.dx) > 48 || fast) {
+      target = sw.dx < 0 ? 'saved' : 'home';
+    }
+    setTab(target);
+    lastPageSwipeAt = Date.now();
+  };
+  vp.addEventListener('pointerup', endPageSwipe, true);
+  vp.addEventListener('pointercancel', endPageSwipe, true);
+  vp.addEventListener('click', (e) => {
+    if (Date.now() - lastPageSwipeAt < 220) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  // Offline Quote of the Day + 5-tap / long-press easter egg.
+  const QUOTES = [
+    ['Simplicity is about subtracting the obvious and adding the meaningful.', 'John Maeda'],
+    ['Clear writing is clear thinking made visible.', 'William Zinsser'],
+    ['Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away.', 'Antoine de Saint-Exupéry'],
+    ['First solve the problem. Then, write the code.', 'John Johnson'],
+    ['Easy reading is damn hard writing.', 'Nathaniel Hawthorne'],
+    ['Focus is a matter of deciding what things you are not going to do.', 'John Carmack'],
+    ['Details are not the details. They make the design.', 'Charles Eames'],
+    ['Make it work, make it right, make it fast.', 'Kent Beck'],
+    ['The secret of getting ahead is getting started.', 'Mark Twain'],
+    ['Craft is what happens when you care even when nobody is checking.', 'Anonymous'],
+    ['A blank page is only intimidating until the first honest sentence.', 'Unknown'],
+    ['Small daily refinements build enduring work.', 'Unknown'],
+    ['Write to be understood, not to sound impressive.', 'Unknown'],
+    ['Measure twice, cut once, ship cleanly.', 'Proverb'],
+    ['Silence the noise so the work can speak.', 'Unknown'],
+    ['Clarity is kindness in every spreadsheet and every paragraph.', 'Unknown'],
+    ['Good tools stay out of your way until the exact moment you need them.', 'Unknown'],
+    ['The discipline of finishing turns ideas into artifacts.', 'Unknown'],
+    ['Every great draft started as an imperfect sketch.', 'Unknown'],
+    ['Constraints sharpen creativity more than endless options ever could.', 'Unknown'],
+    ['Build things you genuinely want to use every day.', 'Unknown'],
+    ['Patience with tiny rough edges separates usable from memorable.', 'Unknown'],
+    ['Do less, better.', 'Dieter Rams'],
+    ['Attention is the rarest and purest form of generosity.', 'Simone Weil'],
+    ['One clean hour of deep work beats five fragmented ones.', 'Unknown'],
+    ['Think on paper; the page keeps you honest.', 'Unknown'],
+    ['Complexity is easy; clarity takes stubbornness.', 'Unknown'],
+    ['Ship thoughtfully, listen closely, iterate calmly.', 'Unknown'],
+    ['Your future self thanks you for naming files properly.', 'Proverb'],
+    ['Momentum grows from finishing the smallest step right in front of you.', 'Unknown'],
+    ['Reliable software feels boring in the best possible way.', 'Unknown'],
+    ['Every word that does not add meaning dilutes the rest.', 'Unknown'],
+    ['Respect the reader’s time.', 'Unknown'],
+    ['Start simple; earn every layer you add.', 'Unknown'],
+    ['Tools belong to the user, even offline in airplane mode.', 'FolioOffice'],
+    ['A calm workspace makes room for sharp ideas.', 'Unknown'],
+  ];
+  const nowQ = new Date();
+  const qDay = Math.floor((nowQ - new Date(nowQ.getFullYear(), 0, 0)) / 86400000);
+  let qIdx = (nowQ.getFullYear() * 366 + qDay) % QUOTES.length;
+  const qNode = home.querySelector('.qotd');
+  const qTxt = qNode.querySelector('.q-txt');
+  const qBy = qNode.querySelector('.q-by');
+  const showQuote = (text, by, fade = false) => {
+    const applyQ = () => {
+      qTxt.textContent = `“${text}”`;
+      qBy.textContent = by ? `— ${by}` : '';
+    };
+    if (!fade) return applyQ();
+    qNode.classList.add('fade');
+    setTimeout(() => { applyQ(); qNode.classList.remove('fade'); }, 160);
+  };
+  showQuote(QUOTES[qIdx][0], QUOTES[qIdx][1], false);
+  let qTapCount = 0;
+  let qTapAt = 0;
+  let qHoldTimer = 0;
+  let qHeld = false;
+  const triggerEgg = () => {
+    qTapCount = 0;
+    const msg = 'Built with stubbornness & late-night patches';
+    showQuote(msg, 'FolioOffice', true);
+    window.__folioToast?.(`${msg} — FolioOffice`);
+  };
+  qNode.addEventListener('pointerdown', () => {
+    qHeld = false;
+    clearTimeout(qHoldTimer);
+    qHoldTimer = setTimeout(() => { qHeld = true; triggerEgg(); }, 550);
+  });
+  qNode.addEventListener('pointerup', () => clearTimeout(qHoldTimer));
+  qNode.addEventListener('pointercancel', () => clearTimeout(qHoldTimer));
+  qNode.onclick = (e) => {
+    e.stopPropagation();
+    if (qHeld) { qHeld = false; return; }
+    const now = Date.now();
+    qTapCount = now - qTapAt < 1800 ? qTapCount + 1 : 1;
+    qTapAt = now;
+    if (qTapCount >= 5) return triggerEgg();
+    qIdx = (qIdx + 1) % QUOTES.length;
+    showQuote(QUOTES[qIdx][0], QUOTES[qIdx][1], true);
+  };
 
   home.onclick = (e) => {
     const t = e.target.closest('button,.shade');
@@ -580,7 +761,8 @@ addEventListener('DOMContentLoaded', () => {
     const barBg = dyn?.surface || (dark ? '#1b1a22f2' : '#fffffff2');
     const barFg = dyn?.text || (dark ? '#ffffff' : '#15131c');
     const barBorder = dyn?.border || (dark ? '#ffffff1f' : '#00000018');
-    uiStyle.textContent = `:root{--fx-accent:${accent};--fx-on-pri:${onPri};--fx-bg:${sheetBg};--fx-fg:${sheetFg};--fx-card:${sheetCard};--fx-border:${sheetBorder};--fx-bar-bg:${barBg};--fx-bar-fg:${barFg};--fx-bar-border:${barBorder}}`;
+    const muted = dyn?.muted || (dark ? '#9ca3af' : '#6b7280');
+    uiStyle.textContent = `:root{--fx-accent:${accent};--fx-on-pri:${onPri};--fx-bg:${sheetBg};--fx-fg:${sheetFg};--fx-card:${sheetCard};--fx-border:${sheetBorder};--fx-bar-bg:${barBg};--fx-bar-fg:${barFg};--fx-bar-border:${barBorder};--surface:${sheetBg};--surface2:${sheetCard};--text:${sheetFg};--muted:${muted};--border:${sheetBorder};--primary:${accent}}`;
   };
   window.__folioRefreshUiTheme = refreshUiTheme;
   window.__folioThemeRefresh = () => {
@@ -599,8 +781,8 @@ addEventListener('DOMContentLoaded', () => {
   .fx-bar button{flex:none;min-width:36px;height:42px;padding:0 6px;border:0;border-radius:21px;background:none;color:var(--fx-bar-fg);font:600 17px system-ui;transition:transform .12s,background .12s}
   .fx-bar button:active{transform:scale(.94);background:var(--fx-card)}
   .fx-bar .main{background:var(--fx-accent);color:var(--fx-on-pri);padding:0 13px;font-size:13.5px;white-space:nowrap}
-  .fx-scrim{position:fixed;inset:0;z-index:2147483646;background:#0009;animation:fxFade .18s both}
-  .fx-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:80%;overflow:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--fx-bg);color:var(--fx-fg);border-top:1px solid var(--fx-border);box-shadow:0 -10px 40px #0007;font:15px system-ui;zoom:var(--fx-z,1)}
+  .fx-scrim{position:fixed;inset:0;z-index:2147483647;background:#0009;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;animation:fxFade .18s both}
+  .fx-sheet{position:relative;width:100%;max-height:80%;overflow:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--fx-bg);color:var(--fx-fg);border-top:1px solid var(--fx-border);box-shadow:0 -10px 40px #0007;font:15px system-ui;zoom:var(--fx-z,1)}
   .fx-sheet .fx-rich{box-sizing:border-box;width:100%;min-height:112px;max-height:220px;overflow:auto;border:1px solid var(--fx-border);border-radius:18px;padding:14px;background:var(--fx-card);color:var(--fx-fg);font:16px/1.45 system-ui;outline:none}
   .fx-sheet .fx-rich:focus{border-color:var(--fx-accent)}
   .fx-sheet .fx-rich:empty::before{content:attr(data-placeholder);opacity:.5;pointer-events:none}
@@ -644,11 +826,16 @@ addEventListener('DOMContentLoaded', () => {
   const show = (kindName, ...nodes) => {
     close();
     sheetKind = kindName || '';
-    scrim = el('div', { className: 'fx-scrim', onclick: () => (onScrim ? onScrim() : close()) });
-    sheet = el('div', { className: 'fx-sheet' });
+    scrim = el('div', {
+      className: 'fx-scrim',
+      onclick: (e) => { if (e.target === scrim) (onScrim ? onScrim() : close()); },
+    });
+    sheet = el('div', { className: 'fx-sheet', onclick: (e) => e.stopPropagation() });
     sheet.append(...nodes);
-    document.body.append(scrim, sheet);
+    scrim.append(sheet);
+    document.body.append(scrim);
   };
+  window.__folioSheetOpen = () => !!sheet;
 
   let toastTimer = 0;
   let toastNode = null;
@@ -659,6 +846,7 @@ addEventListener('DOMContentLoaded', () => {
     document.body.append(toastNode);
     toastTimer = setTimeout(() => { toastNode?.remove(); toastNode = null; }, 2600);
   };
+  window.__folioToast = showToast;
 
   window.__folioBack = () => {
     if (sheet) { close(); return true; }
@@ -716,7 +904,27 @@ addEventListener('DOMContentLoaded', () => {
     } catch { resolve(); }
   });
 
-  // Recent files: deduplicated by normalized filename, newest first, with timestamps and format chips.
+  const fmtBytes = (b) => {
+    const n = Number(b);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    if (n < 1024) return `${Math.round(n)} B`;
+    if (n < 102400) return `${(n / 1024).toFixed(1)} KB`;
+    if (n < 1048576) return `${Math.round(n / 1024)} KB`;
+    return `${(n / 1048576).toFixed(1)} MB`;
+  };
+
+  const payloadBytes = (snap) => {
+    if (!snap) return 0;
+    if (Number(snap.byteLength) > 0) return Number(snap.byteLength);
+    const b = snap.bytes;
+    if (!b) return 0;
+    if (typeof b.size === 'number' && b.size > 0) return b.size;
+    if (typeof b.byteLength === 'number' && b.byteLength > 0) return b.byteLength;
+    if (typeof b === 'string') return Math.floor(b.length * 0.75);
+    return 0;
+  };
+
+  // Recent files: deduplicated by normalized filename, newest first, with timestamps, file sizes, and format chips.
   const recent = () => {
     const list = document.querySelector('#folio .fx-recent .fx-list');
     if (!list) return;
@@ -728,12 +936,15 @@ addEventListener('DOMContentLoaded', () => {
     req.onsuccess = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains('docs')) { db.close(); return none(); }
-      const all = db.transaction('docs').objectStore('docs').getAll();
+      const stores = db.objectStoreNames.contains('blobs') ? ['docs', 'blobs'] : ['docs'];
+      const tx = db.transaction(stores, 'readonly');
+      const docsStore = tx.objectStore('docs');
+      const blobsStore = stores.includes('blobs') ? tx.objectStore('blobs') : null;
+      const all = docsStore.getAll();
       all.onerror = () => { db.close(); none(); };
-      all.onsuccess = () => {
-        db.close();
+      all.onsuccess = async () => {
         const docs = all.result || [];
-        if (!docs.length) return none();
+        if (!docs.length) { db.close(); return none(); }
         const tsOf = (d) => Math.max(Number(d.updatedAt) || 0, Number(d.lastOpenedAt) || 0, Number(d.createdAt) || 0);
         const sorted = [...docs].sort((x, y) => tsOf(y) - tsOf(x));
         const kept = [];
@@ -749,15 +960,35 @@ addEventListener('DOMContentLoaded', () => {
             dupMap.get(norm).push(d.id);
           }
         }
+        const sizes = new Map();
+        if (blobsStore && blobsStore.indexNames.contains('by_docId')) {
+          const byDocIdx = blobsStore.index('by_docId');
+          await Promise.all(kept.map((d) => new Promise((res) => {
+            if (Number(d.size) > 0) { sizes.set(d.id, Number(d.size)); return res(); }
+            try {
+              const cr = byDocIdx.openCursor(IDBKeyRange.only(d.id), 'prev');
+              cr.onsuccess = () => {
+                const sz = payloadBytes(cr.result?.value);
+                if (sz > 0) sizes.set(d.id, sz);
+                res();
+              };
+              cr.onerror = () => res();
+            } catch { res(); }
+          })));
+        }
+        db.close();
         const rows = kept.map((d) => {
           const title = d.title || 'Untitled';
           const ext = String(d.ext || title.split('.').pop() || 'doc').replace(/^\./, '').toUpperCase();
           const ts = tsOf(d);
+          const timeTxt = fmtTime(ts);
+          const sizeTxt = fmtBytes(sizes.get(d.id) || Number(d.size) || 0);
+          const subTxt = sizeTxt ? (timeTxt ? `${timeTxt} · ${sizeTxt}` : sizeTxt) : timeTxt;
           const norm = String(title).trim().toLowerCase();
           const btn = el('button', { className: 'row rec-row' },
             el('span', { className: 'rec-info' },
               el('b', { textContent: title }),
-              el('small', { textContent: fmtTime(ts) }),
+              el('small', { textContent: subTxt }),
             ),
             el('span', { className: `rec-badge rec-${ext.toLowerCase()}`, textContent: ext }),
           );
@@ -1163,6 +1394,7 @@ addEventListener('DOMContentLoaded', () => {
     if (!api) return;
     const type = kind();
     if (type === 'pdf') return;
+    if (type === 'spreadsheet') return window.__folioGrid?.(api, true);
     triggerAutoZoom(api);
 
     const old = current(api);
@@ -1435,12 +1667,10 @@ addEventListener('DOMContentLoaded', () => {
             const api = find();
             if (!api) return;
             const k = kind();
-            if (k === 'pdf') return;
-            if (k === 'spreadsheet') {
-              try { if (!api.asc_getCellInfo?.()) return; } catch { return; }
-            } else if (k === 'presentation') {
+            if (k === 'pdf' || k === 'spreadsheet') return; // sheets are watched by cell address
+            if (k === 'presentation') {
               const actEl = d.activeElement;
-              if (!(actEl?.tagName === 'TEXTAREA' || d.querySelector('[class*=caret]'))) return;
+              if (!(actEl?.tagName === 'TEXTAREA' || d.querySelector('[class*=caret]')) && (api.can_AddHyperlink?.() ?? false) === false) return;
             }
             lastAuto = Date.now();
             if (wide && kind() === 'document' && !userPinched) scheduleWordFit(250);
@@ -1581,4 +1811,207 @@ addEventListener('DOMContentLoaded', () => {
     if (document.hidden) runBackgroundRecovery(true);
   });
   addEventListener('pagehide', () => runBackgroundRecovery(true));
+});
+
+// Spreadsheet typing box: 3x4 grid following selected cell, formula bar single-line mode & auto-suggestions.
+addEventListener('DOMContentLoaded', () => {
+  if (!window.Native || !location.pathname.startsWith('/editor')) return;
+  const walk = (test, w = window) => {
+    try {
+      const r = test(w);
+      if (r) return r;
+      for (const f of w.document.querySelectorAll('iframe')) {
+        const x = walk(test, f.contentWindow);
+        if (x) return x;
+      }
+    } catch {}
+  };
+  const getWin = () => walk((w) => w.location.pathname.includes('spreadsheeteditor') && (w.Asc?.editor || w.editor) && w);
+  const getApi = () => {
+    const w = getWin();
+    return w ? (w.Asc?.editor || w.editor) : null;
+  };
+  const ref = (a) => String(a.asc_getActiveRangeStr?.() || '').replace(/\$/g, '').split(/[:!]/).pop();
+  const col = (name) => [...name].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const letters = (i) => (i >= 26 ? letters(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+  const FN = 'SUM AVERAGE COUNT COUNTA COUNTIF COUNTIFS SUMIF SUMIFS SUMPRODUCT MIN MAX IF IFS IFERROR AND OR NOT VLOOKUP HLOOKUP XLOOKUP INDEX MATCH ROUND ROUNDUP ROUNDDOWN ABS INT MOD POWER SQRT PRODUCT MEDIAN LEFT RIGHT MID LEN TRIM UPPER LOWER CONCAT CONCATENATE TEXT TODAY NOW DATE YEAR MONTH DAY RANK STDEV VAR PMT'.split(' ');
+  const cache = {};
+  let box;
+  let last = '';
+  let dismissed = '';
+  let bar = false;
+
+  const value = (a, r, c) => {
+    try {
+      const v = a.wbModel?.getActiveWs?.()?.getRange3?.(r, c, r, c)?.getValueWithFormat?.();
+      if (v !== undefined) return v;
+    } catch {}
+    return cache[letters(c) + (r + 1)] || '';
+  };
+  const hide = () => { box?.remove(); box = null; };
+
+  const writeCellValue = (api, val, cellRef) => {
+    if (!api) return;
+    if (val) {
+      api.pluginMethod_PasteText?.(val);
+    } else {
+      const cleanOpt = getWin()?.Asc?.c_oAscCleanOptions?.Text ?? 1;
+      api.asc_emptyCells?.(cleanOpt);
+    }
+    if (cellRef) cache[cellRef] = val;
+    api.asc_closeCellEditor?.();
+  };
+
+  const render = (a) => {
+    const at = ref(a);
+    const m = /^([A-Z]+)(\d+)$/.exec(at);
+    if (!m) return;
+    const c = col(m[1]);
+    const r = m[2] - 1;
+    const info = a.asc_getCellInfo?.();
+    const text = info?.asc_getText?.() ?? '';
+    cache[at] = text;
+
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'fx-grid';
+      box.innerHTML = `<style>
+      #fx-grid{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:12px 12px calc(14px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:var(--surface,#1b1a22);color:var(--text,#fff);border-top:1px solid var(--border,#ffffff26);font:14px system-ui;box-shadow:0 -8px 30px #000a}
+      #fx-grid table{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:8px}
+      #fx-grid td,#fx-grid th{border:1px solid var(--border,#ffffff26);height:30px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+      #fx-grid th{color:var(--muted,#9ca3af);font-weight:600;text-align:center}
+      #fx-grid th:first-child{width:36px}
+      #fx-grid td.on{outline:2px solid var(--primary,#22c55e);outline-offset:-2px;background:color-mix(in srgb,var(--primary,#22c55e) 18%,transparent)}
+      #fx-grid input{box-sizing:border-box;width:100%;height:46px;border:1px solid var(--border,#ffffff26);border-radius:14px;padding:0 14px;background:var(--surface2,#ffffff14);color:var(--text,#fff);font:16px system-ui;outline:none}
+      #fx-grid input:focus{border-color:var(--primary,#22c55e)}
+      #fx-grid .s{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px;scrollbar-width:none}
+      #fx-grid .s::-webkit-scrollbar{display:none}
+      #fx-grid .acts{display:flex;gap:6px;margin-top:8px}
+      #fx-grid button{flex:none;border:0;border-radius:14px;padding:9px 14px;background:var(--surface2,#ffffff14);color:var(--text,#fff);font:600 13px system-ui}
+      #fx-grid button.ok{background:var(--primary,#22c55e);color:var(--fx-on-pri,#fff)}</style>
+      <div class="g"></div><div class="s"></div><form><input enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="none"></form><div class="acts"><button type="button" class="ok" data-x="ok">Enter ↵</button><button type="button" data-x="close">Close</button></div>`;
+      document.body.append(box);
+
+      const input = box.querySelector('input');
+      const tips = box.querySelector('.s');
+      const commit = (down) => {
+        const api = getApi();
+        if (!api) return;
+        const now = ref(api);
+        const n = /^([A-Z]+)(\d+)$/.exec(now);
+        if (input.value !== input.dataset.old) {
+          writeCellValue(api, input.value, now);
+        }
+        if (down && n) api.asc_findCell?.(n[1] + (+n[2] + 1));
+        setTimeout(() => {
+          const nextApi = getApi();
+          if (!nextApi) return;
+          last = ref(nextApi);
+          render(nextApi);
+        }, 120);
+      };
+
+      box.querySelector('form').onsubmit = (e) => { e.preventDefault(); commit(true); };
+      input.oninput = () => {
+        const q = input.value.startsWith('=') && /[=+\-*\/(,]([A-Za-z]*)$/.exec(input.value);
+        const prefix = q ? q[1].toUpperCase() : '';
+        const list = q ? FN.filter((f) => f.startsWith(prefix)).slice(0, 12) : [];
+        tips.replaceChildren(...list.map((f) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = f;
+          b.onpointerdown = (e) => e.preventDefault();
+          b.onclick = () => {
+            input.value = input.value.slice(0, input.value.length - q[1].length) + f + '(';
+            tips.replaceChildren();
+            input.focus({ preventScroll: true });
+          };
+          return b;
+        }));
+      };
+
+      box.onclick = (e) => {
+        const api = getApi();
+        const t = e.target;
+        if (t.dataset.x === 'ok') commit(true);
+        else if (t.dataset.x === 'close') { dismissed = api ? ref(api) : ''; hide(); }
+        else if (t.dataset.ref && api) {
+          const cur = ref(api);
+          if (input.value !== input.dataset.old) {
+            writeCellValue(api, input.value, cur);
+          }
+          api.asc_findCell?.(t.dataset.ref);
+          setTimeout(() => {
+            const nextApi = getApi();
+            if (!nextApi) return;
+            last = ref(nextApi);
+            render(nextApi);
+            input.focus({ preventScroll: true });
+          }, 120);
+        }
+      };
+    }
+
+    const grid = box.querySelector('.g');
+    grid.replaceChildren();
+    if (!bar) {
+      const table = document.createElement('table');
+      const c0 = Math.max(0, c - 1);
+      const r0 = Math.max(0, r - 1);
+      const head = table.insertRow();
+      head.append(document.createElement('th'));
+      for (let x = c0; x < c0 + 3; x++) {
+        head.append(Object.assign(document.createElement('th'), { textContent: letters(x) }));
+      }
+      for (let y = r0; y < r0 + 4; y++) {
+        const row = table.insertRow();
+        row.append(Object.assign(document.createElement('th'), { textContent: y + 1 }));
+        for (let x = c0; x < c0 + 3; x++) {
+          const cell = row.insertCell();
+          const id = letters(x) + (y + 1);
+          cell.textContent = value(a, y, x);
+          cell.dataset.ref = id;
+          if (id === at) cell.className = 'on';
+        }
+      }
+      grid.append(table);
+    }
+    const input = box.querySelector('input');
+    input.value = input.dataset.old = text;
+    input.placeholder = at;
+    box.querySelector('.s').replaceChildren();
+  };
+
+  window.__folioGrid = (a) => {
+    dismissed = '';
+    bar = false;
+    render(a);
+    box?.querySelector('input')?.focus({ preventScroll: true });
+  };
+
+  const hooked = new WeakSet();
+  setInterval(() => {
+    walk((w) => {
+      if (hooked.has(w.document)) return;
+      hooked.add(w.document);
+      w.document.addEventListener('focusin', (e) => {
+        bar = e.target?.id === 'ce-cell-content';
+        if (bar) {
+          const a = getApi();
+          if (a) render(a);
+        }
+      });
+    });
+    if (window.__folioSheetOpen?.()) return;
+    const a = getApi();
+    if (!a) return;
+    const at = ref(a);
+    if (!at || at === last) return;
+    const first = !last;
+    last = at;
+    if (first || at === dismissed) return;
+    bar = false;
+    render(a);
+    box?.querySelector('input')?.focus({ preventScroll: true });
+  }, 350);
 });
