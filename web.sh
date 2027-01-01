@@ -10,6 +10,9 @@ sed -i 's/hideRightMenu: true,/hideRightMenu: true, compactToolbar: true, compac
 sed -i 's/onDownloadAs: () => {},/onDownloadAs: () => {}, onRequestSaveAs: (e: unknown) => { window.dispatchEvent(new CustomEvent("folio-save-as", { detail: (e as { data?: unknown })?.data })); },/' lib/onlyoffice-editor.ts
 grep -q 'compactToolbar: true' lib/onlyoffice-editor.ts
 grep -q 'onRequestSaveAs' lib/onlyoffice-editor.ts
+# WebView never gets a service worker controller, so skip the 15 s wait on every open
+sed -i "s/if (!worker) return false;/if (!worker || location.hostname === 'appassets.androidplatform.net') return false;/" lib/offline-worker-control.ts
+grep -q "appassets.androidplatform.net" lib/offline-worker-control.ts
 pnpm run build
 cp ../overlay/docon.js LICENSE NOTICE dist/
 sed -i 's#<head>#<head><script src="/docon.js"></script>#' dist/index.html dist/editor.html dist/history.html

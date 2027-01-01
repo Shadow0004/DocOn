@@ -528,32 +528,32 @@ addEventListener('DOMContentLoaded', () => {
     ['Make it work, make it right, make it fast.', 'Kent Beck'],
     ['The secret of getting ahead is getting started.', 'Mark Twain'],
     ['Craft is what happens when you care even when nobody is checking.', 'Anonymous'],
-    ['A blank page is only intimidating until the first honest sentence.', 'Unknown'],
-    ['Small daily refinements build enduring work.', 'Unknown'],
-    ['Write to be understood, not to sound impressive.', 'Unknown'],
+    ['A blank page is only intimidating until the first honest sentence.', ''],
+    ['Small daily refinements build enduring work.', ''],
+    ['Write to be understood, not to sound impressive.', ''],
     ['Measure twice, cut once, ship cleanly.', 'Proverb'],
-    ['Silence the noise so the work can speak.', 'Unknown'],
-    ['Clarity is kindness in every spreadsheet and every paragraph.', 'Unknown'],
-    ['Good tools stay out of your way until the exact moment you need them.', 'Unknown'],
-    ['The discipline of finishing turns ideas into artifacts.', 'Unknown'],
-    ['Every great draft started as an imperfect sketch.', 'Unknown'],
-    ['Constraints sharpen creativity more than endless options ever could.', 'Unknown'],
-    ['Build things you genuinely want to use every day.', 'Unknown'],
-    ['Patience with tiny rough edges separates usable from memorable.', 'Unknown'],
+    ['Silence the noise so the work can speak.', ''],
+    ['Clarity is kindness in every spreadsheet and every paragraph.', ''],
+    ['Good tools stay out of your way until the exact moment you need them.', ''],
+    ['The discipline of finishing turns ideas into artifacts.', ''],
+    ['Every great draft started as an imperfect sketch.', ''],
+    ['Constraints sharpen creativity more than endless options ever could.', ''],
+    ['Build things you genuinely want to use every day.', ''],
+    ['Patience with tiny rough edges separates usable from memorable.', ''],
     ['Do less, better.', 'Dieter Rams'],
     ['Attention is the rarest and purest form of generosity.', 'Simone Weil'],
-    ['One clean hour of deep work beats five fragmented ones.', 'Unknown'],
-    ['Think on paper; the page keeps you honest.', 'Unknown'],
-    ['Complexity is easy; clarity takes stubbornness.', 'Unknown'],
-    ['Ship thoughtfully, listen closely, iterate calmly.', 'Unknown'],
+    ['One clean hour of deep work beats five fragmented ones.', ''],
+    ['Think on paper; the page keeps you honest.', ''],
+    ['Complexity is easy; clarity takes stubbornness.', ''],
+    ['Ship thoughtfully, listen closely, iterate calmly.', ''],
     ['Your future self thanks you for naming files properly.', 'Proverb'],
-    ['Momentum grows from finishing the smallest step right in front of you.', 'Unknown'],
-    ['Reliable software feels boring in the best possible way.', 'Unknown'],
-    ['Every word that does not add meaning dilutes the rest.', 'Unknown'],
-    ['Respect the reader’s time.', 'Unknown'],
-    ['Start simple; earn every layer you add.', 'Unknown'],
+    ['Momentum grows from finishing the smallest step right in front of you.', ''],
+    ['Reliable software feels boring in the best possible way.', ''],
+    ['Every word that does not add meaning dilutes the rest.', ''],
+    ['Respect the reader’s time.', ''],
+    ['Start simple; earn every layer you add.', ''],
     ['Tools belong to the user, even offline in airplane mode.', 'FolioOffice'],
-    ['A calm workspace makes room for sharp ideas.', 'Unknown'],
+    ['A calm workspace makes room for sharp ideas.', ''],
   ];
   const nowQ = new Date();
   const qDay = Math.floor((nowQ - new Date(nowQ.getFullYear(), 0, 0)) / 86400000);
@@ -1389,6 +1389,7 @@ addEventListener('DOMContentLoaded', () => {
 
   let lastTypeClosedAt = 0;
   const compose = () => {
+    if (kind() !== 'spreadsheet' && kind() !== 'pdf') return window.__folioType?.(find(), kind());
     if (sheetKind === 'type') return;
     const api = find();
     if (!api) return;
@@ -1656,14 +1657,14 @@ addEventListener('DOMContentLoaded', () => {
         d.addEventListener('pointerup', (e) => {
           const prev = down;
           down = null;
-          if (!prev || maxTouch > 1 || sheet) return;
+          if (!prev || maxTouch > 1 || sheet || document.getElementById('fx-type')) return;
           if (Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 12) return;
           const t = e.target;
           if (!t || t.closest?.('.toolbar,.box-tabs,.box-controls,.more-box,.more-container,.menubar,#file-menu-panel,.modals-mask,.modals-container,.dropdown-menu,.asc-window,.statusbar,#left-menu,#right-menu,.left-menu,.thumbnails,#id_thumbnails,.ruler,button,a,input,select')) return;
           if (!t.closest?.('canvas,#id_viewer,[contenteditable],#area_id')) return;
-          if (Date.now() - lastAuto < 650 || Date.now() - lastTypeClosedAt < 800) return;
+          if (Date.now() - lastAuto < 650 || Date.now() - lastTypeClosedAt < 800 || Date.now() - (window.__folioClosed || 0) < 900) return;
           setTimeout(() => {
-            if (sheet || Date.now() - lastTypeClosedAt < 800) return;
+            if (sheet || document.getElementById('fx-type') || Date.now() - lastTypeClosedAt < 800 || Date.now() - (window.__folioClosed || 0) < 900) return;
             const api = find();
             if (!api) return;
             const k = kind();
@@ -1834,6 +1835,7 @@ addEventListener('DOMContentLoaded', () => {
   const ref = (a) => String(a.asc_getActiveRangeStr?.() || '').replace(/\$/g, '').split(/[:!]/).pop();
   const col = (name) => [...name].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
   const letters = (i) => (i >= 26 ? letters(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+  const SIG = { SUM: 'number1, number2, …', AVERAGE: 'number1, number2, …', COUNT: 'value1, value2, …', MIN: 'number1, number2, …', MAX: 'number1, number2, …', IF: 'condition, if_true, if_false', VLOOKUP: 'value, table, column, exact?', SUMIF: 'range, criteria, sum_range', COUNTIF: 'range, criteria', ROUND: 'number, digits' };
   const FN = 'SUM AVERAGE COUNT COUNTA COUNTIF COUNTIFS SUMIF SUMIFS SUMPRODUCT MIN MAX IF IFS IFERROR AND OR NOT VLOOKUP HLOOKUP XLOOKUP INDEX MATCH ROUND ROUNDUP ROUNDDOWN ABS INT MOD POWER SQRT PRODUCT MEDIAN LEFT RIGHT MID LEN TRIM UPPER LOWER CONCAT CONCATENATE TEXT TODAY NOW DATE YEAR MONTH DAY RANK STDEV VAR PMT'.split(' ');
   const cache = {};
   let box;
@@ -1849,6 +1851,29 @@ addEventListener('DOMContentLoaded', () => {
     return cache[letters(c) + (r + 1)] || '';
   };
   const hide = () => { box?.remove(); box = null; };
+  const isVis = (el, w) => {
+    if (!el) return false;
+    const cs = w.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 12 && r.height > 12 && r.right > 0 && r.bottom > 0 && r.left < w.innerWidth && r.top < w.innerHeight;
+  };
+  const isMenuOpen = () => !!walk((w) => {
+    const d = w.document;
+    if (!d) return false;
+    const panels = d.querySelectorAll('#file-menu-panel, #file-menu, .box-file-menu, .file-menu-panel, #panel-download, #panel-print, #panel-saveas, #panel-save-copy, .more-container, .menu-panel, .box-menu, .dropdown-menu, .modal-dialog, .asc-window, .modals-mask');
+    for (const p of panels) {
+      if (isVis(p, w)) return true;
+    }
+    return false;
+  });
+  const flushQuietly = () => {
+    const a = getApi();
+    const field = box?.querySelector('input');
+    if (!a || !field || field.value === field.dataset.old) return;
+    if (box.dataset.home) { a.asc_findCell?.(box.dataset.home); delete box.dataset.home; }
+    writeCellValue(a, field.value, ref(a));
+  };
 
   const writeCellValue = (api, val, cellRef) => {
     if (!api) return;
@@ -1863,6 +1888,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const render = (a) => {
+    if (isMenuOpen()) return;
     const at = ref(a);
     const m = /^([A-Z]+)(\d+)$/.exec(at);
     if (!m) return;
@@ -1897,6 +1923,7 @@ addEventListener('DOMContentLoaded', () => {
       const commit = (down) => {
         const api = getApi();
         if (!api) return;
+        if (box.dataset.home) { api.asc_findCell(box.dataset.home); delete box.dataset.home; }
         const now = ref(api);
         const n = /^([A-Z]+)(\d+)$/.exec(now);
         if (input.value !== input.dataset.old) {
@@ -1905,14 +1932,31 @@ addEventListener('DOMContentLoaded', () => {
         if (down && n) api.asc_findCell?.(n[1] + (+n[2] + 1));
         setTimeout(() => {
           const nextApi = getApi();
-          if (!nextApi) return;
+          if (!nextApi || isMenuOpen()) return;
           last = ref(nextApi);
           render(nextApi);
         }, 120);
       };
 
+      const hint = box.insertBefore(Object.assign(document.createElement('small'), { style: 'display:block;color:var(--primary,#86efac);font-weight:600;margin:0 0 6px' }), box.querySelector('form'));
+      let anchor = '';
+      // While writing a formula, tapping cells adds A1, then a second tap extends it to A1:A100.
+      const point = (id) => {
+        const open = anchor && input.value.endsWith(anchor);
+        if (open && id !== anchor) { input.value += ':' + id; anchor = ''; }
+        else { input.value += (/[A-Z]\d+$/.test(input.value) ? ',' : '') + id; anchor = id; }
+        input.oninput();
+      };
+      box.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+      box.point = (range) => { if (!input.value.startsWith('=')) return false; input.value = input.value.replace(/[A-Z]+\d+(:[A-Z]+\d+)?$/, '') + range; input.oninput(); return true; };
+      box.flush = () => { if (input.value !== input.dataset.old) commit(false); };
       box.querySelector('form').onsubmit = (e) => { e.preventDefault(); commit(true); };
       input.oninput = () => {
+        const api = getApi(), on = box.querySelector('td.on');
+        if (on) on.textContent = input.value;
+        if (input.value.startsWith('=')) box.dataset.home ||= ref(api); else delete box.dataset.home;
+        const sig = /([A-Z]+)\([^()]*$/.exec(input.value.toUpperCase());
+        hint.textContent = sig && SIG[sig[1]] ? sig[1] + '(' + SIG[sig[1]] + ')' : '';
         const q = input.value.startsWith('=') && /[=+\-*\/(,]([A-Za-z]*)$/.exec(input.value);
         const prefix = q ? q[1].toUpperCase() : '';
         const list = q ? FN.filter((f) => f.startsWith(prefix)).slice(0, 12) : [];
@@ -1935,6 +1979,7 @@ addEventListener('DOMContentLoaded', () => {
         const t = e.target;
         if (t.dataset.x === 'ok') commit(true);
         else if (t.dataset.x === 'close') { dismissed = api ? ref(api) : ''; hide(); }
+        else if (t.dataset.ref && input.value.startsWith('=')) point(t.dataset.ref, e);
         else if (t.dataset.ref && api) {
           const cur = ref(api);
           if (input.value !== input.dataset.old) {
@@ -2001,12 +2046,25 @@ addEventListener('DOMContentLoaded', () => {
           if (a) render(a);
         }
       });
+      w.document.addEventListener('click', (e) => {
+        if (!e.target?.closest?.('#slot-hbtn-file, #file-menu-panel, .ribtab, .more-box, .dropdown-toggle, [data-tab="file"], #fm-btn-download, #fm-btn-print, #fm-btn-save-copy')) return;
+        setTimeout(() => {
+          if (box && isMenuOpen()) { flushQuietly(); hide(); }
+        }, 40);
+      }, true);
     });
-    if (window.__folioSheetOpen?.()) return;
+    if (window.__folioSheetOpen?.() || isMenuOpen()) {
+      if (box) { flushQuietly(); hide(); }
+      return;
+    }
     const a = getApi();
     if (!a) return;
     const at = ref(a);
+    const full = String(a.asc_getActiveRangeStr?.() || '').replace(/\$/g, '').split('!').pop();
+    if (box?.dataset.home && full && full !== box.dataset.seen && full !== box.dataset.home) { box.dataset.seen = full; last = at; box.point?.(full); return; }
     if (!at || at === last) return;
+    const field = box?.querySelector('input');
+    if (field && field.value !== field.dataset.old) { a.asc_findCell(last); box.flush(); a.asc_findCell(at); }
     const first = !last;
     last = at;
     if (first || at === dismissed) return;
@@ -2015,3 +2073,75 @@ addEventListener('DOMContentLoaded', () => {
     box?.querySelector('input')?.focus({ preventScroll: true });
   }, 350);
 });
+
+// One Type box for Word and PowerPoint: load the paragraph or text box, replace it once.
+(() => {
+  let box;
+  window.__folioType = (api, type) => {
+    if (box || !api) return;
+    let old = '', replace = false;
+    try {
+      if (type === 'presentation') { api.asc_EditSelectAll(); old = api.asc_GetSelectedText() || ''; replace = !!old; }
+      else {
+        old = api.asc_GetSelectedText() || '';
+        if (!old) {
+          const para = api.WordControl.m_oLogicDocument.GetCurrentParagraph();
+          para.SelectThisElement(1);
+          old = api.asc_GetSelectedText() || '';
+        }
+        replace = !!old;
+      }
+    } catch {}
+    old = old.replace(/[\r\n]+$/, '');
+    box = document.createElement('div'); box.id = 'fx-type';
+    box.innerHTML = '<style>#fx-type{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;justify-content:flex-end;background:#0006;font:15px system-ui}#fx-type .c{box-sizing:border-box;width:100%;max-height:85%;overflow:auto;padding:12px 12px calc(16px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;border-top:1px solid var(--border,#ffffff26);background:var(--surface,#1b1a22);color:var(--text,#fff);box-shadow:0 -8px 30px #000a;zoom:var(--fx-z,1)}#fx-type textarea{box-sizing:border-box;width:100%;height:120px;border:1px solid var(--border,#ffffff26);border-radius:18px;padding:12px;background:var(--surface2,#ffffff14);color:var(--text,#fff);font:16px/1.45 system-ui;outline:none}#fx-type textarea:focus{border-color:var(--primary,#5b4bd6)}#fx-type .r{display:flex;gap:6px;margin-top:8px;align-items:center}#fx-type button,#fx-type select{height:38px;min-width:38px;border:0;border-radius:12px;background:var(--surface2,#ffffff14);color:var(--text,#fff);font:600 14px system-ui}#fx-type select{flex:1;min-width:0;border:1px solid var(--border,#ffffff26);padding:0 8px}#fx-type option{background:var(--surface,#1b1a22);color:var(--text,#fff)}#fx-type button.on,#fx-type button.ok{background:var(--primary,#5b4bd6);color:var(--fx-on-pri,#fff)}</style><div class="c"><textarea></textarea><div class="r"><button data-f="put_TextPrBold"><b>B</b></button><button data-f="put_TextPrItalic"><i>I</i></button><button data-f="put_TextPrUnderline"><u>U</u></button><button data-s="-1">−</button><span></span><button data-s="1">+</button><select><option value="">Font</option><option>Arial</option><option>Calibri</option><option>Times New Roman</option><option>Courier New</option></select></div><div class="r"><button class="ok" data-x="ok" style="flex:1">Done</button><button data-x="no">Cancel</button></div></div>';
+    document.body.append(box);
+    const area = box.querySelector('textarea'), label = box.querySelector('span'), marks = {};
+    let size = 0;
+    try { size = api.getTextProps?.()?.get_TextPr?.()?.get_FontSize?.() || 0; } catch {}
+    label.textContent = size || '–';
+    area.value = old; area.focus();
+    const end = (save) => {
+      const text = area.value, changed = text !== old || Object.keys(marks).length;
+      box.remove(); box = null; window.__folioClosed = Date.now();
+      if (!save || !changed || !text) return;
+      if (text !== old || replace) api.pluginMethod_PasteText(text);
+    };
+    box.onpointerdown = (e) => { if (e.target.closest('button')) e.preventDefault(); };
+    box.onclick = (e) => {
+      if (e.target === box) return end(true);
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.x) return end(b.dataset.x === 'ok');
+      if (b.dataset.f) { const f = b.dataset.f; marks[f] = !marks[f]; api[f]?.(marks[f]); b.classList.toggle('on', marks[f]); }
+      if (b.dataset.s) { size = Math.max(6, (size || 12) + +b.dataset.s); label.textContent = size; api.put_TextPrFontSize?.(size); }
+    };
+    box.querySelector('select').onchange = (e) => api.put_TextPrFontName?.(e.target.value);
+  };
+  addEventListener('DOMContentLoaded', () => {
+    if (!location.pathname.startsWith('/editor')) return;
+    // Open on a tap in the page. Touch events still arrive when the editor swallows pointer events.
+    const hooked = new WeakSet();
+    const hook = (w) => {
+      try {
+        const d = w.document;
+        if (!hooked.has(d)) {
+          hooked.add(d);
+          let from;
+          d.addEventListener('touchstart', (e) => { from = e.touches.length === 1 ? e.touches[0] : null; }, { capture: true, passive: true });
+          d.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            if (!from || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > 12) return;
+            if (!e.target.closest?.('#id_viewer_overlay,#id_target_cursor,#area_id,#id_viewer') || Date.now() - (window.__folioClosed || 0) < 900) return;
+            setTimeout(() => {
+              const api = w.Asc?.editor || w.editor;
+              const kind = /presentation/.test(w.location.pathname) ? 'presentation' : /documenteditor/.test(w.location.pathname) ? 'document' : '';
+              if (api && kind) window.__folioType(api, kind);
+            }, 300);
+          }, { capture: true, passive: true });
+        }
+        d.querySelectorAll('iframe').forEach((f) => hook(f.contentWindow));
+      } catch {}
+    };
+    setInterval(() => hook(window), 700);
+  });
+})();
