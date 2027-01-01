@@ -8,31 +8,43 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Base64
 import android.view.View
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.*
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import androidx.webkit.WebViewAssetLoader
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var pending: File? = null
+    private var pendingName: String? = null
+    private var pendingDocKey: String? = null
+    private var pendingInstallApk: File? = null
+    private val linkedUris = mutableMapOf<String, Pair<Uri, String>>()
+    private val updating = AtomicBoolean(false)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         pending = state?.getString("pending")?.let(::File)
+        pendingName = state?.getString("pendingName")
+        pendingDocKey = state?.getString("pendingDocKey")
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this).let { assets ->
                 WebViewAssetLoader.PathHandler { path -> assets.handle(when (path) { "" -> "index.html"; "editor" -> "editor.html"; "history" -> "history.html"; else -> path }) }
@@ -63,15 +75,29 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applySystemBars()
+        if (::web.isInitialized) {
+            web.post { web.evaluateJavascript("window.__folioThemeRefresh && window.__folioThemeRefresh()", null) }
+        }
     }
 
+    private fun isNightMode(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun resolveDark(mode: String = getThemeMode()): Boolean = when (mode) {
+        "dark" -> true
+        "light" -> false
+        else -> isNightMode()
+    }
+
+    private fun hexColor(id: Int): String = String.format(Locale.US, "#%06x", 0xffffff and getColor(id))
+
     private fun applySystemBars(mode: String = getThemeMode()) {
-        val dark = when (mode) {
-            "dark" -> true
-            "light" -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val dark = resolveDark(mode)
+        val bg = if (mode == "dynamic" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getColor(if (dark) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_50)
+        } else {
+            if (dark) 0xFF121116.toInt() else 0xFFF4F2F8.toInt()
         }
-        val bg = if (dark) 0xFF121116.toInt() else 0xFFF4F2F8.toInt()
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         @Suppress("DEPRECATION")
         window.statusBarColor = bg
@@ -100,6 +126,8 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pending?.let { outState.putString("pending", it.absolutePath) }
+        pendingName?.let { outState.putString("pendingName", it) }
+        pendingDocKey?.let { outState.putString("pendingDocKey", it) }
     }
 
     override fun onDestroy() {
@@ -130,7 +158,7 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.2.8"
+    }.getOrNull() ?: "0.2.9"
 
     @JavascriptInterface
     fun getThemeMode(): String =
@@ -138,9 +166,31 @@ class MainActivity : Activity() {
 
     @JavascriptInterface
     fun setThemeMode(mode: String) {
-        val normalized = if (mode == "light" || mode == "dark") mode else "system"
+        val normalized = when (mode) {
+            "light", "dark", "dynamic" -> mode
+            else -> "system"
+        }
         getSharedPreferences("folio_prefs", MODE_PRIVATE).edit().putString("theme", normalized).apply()
         runOnUiThread { applySystemBars(normalized) }
+    }
+
+    @JavascriptInterface
+    fun getDynamicColors(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return "{}"
+        val dark = isNightMode()
+        return runCatching {
+            JSONObject()
+                .put("dark", dark)
+                .put("bg", hexColor(if (dark) android.R.color.system_neutral1_900 else android.R.color.system_neutral1_50))
+                .put("surface", hexColor(if (dark) android.R.color.system_neutral1_800 else android.R.color.system_neutral1_10))
+                .put("surface2", hexColor(if (dark) android.R.color.system_neutral2_800 else android.R.color.system_neutral2_100))
+                .put("primary", hexColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600))
+                .put("onPrimary", hexColor(if (dark) android.R.color.system_accent1_800 else android.R.color.system_neutral1_0))
+                .put("text", hexColor(if (dark) android.R.color.system_neutral1_50 else android.R.color.system_neutral1_900))
+                .put("muted", hexColor(if (dark) android.R.color.system_neutral2_200 else android.R.color.system_neutral2_700))
+                .put("border", hexColor(if (dark) android.R.color.system_neutral2_700 else android.R.color.system_neutral2_200))
+                .toString()
+        }.getOrElse { "{}" }
     }
 
     @JavascriptInterface
@@ -243,6 +293,136 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun emitUpdateProgress(pct: Int, state: String, msg: String) {
+        val jsState = JSONObject.quote(state)
+        val jsMsg = JSONObject.quote(msg)
+        web.post {
+            web.evaluateJavascript(
+                "window.__folioUpdateProgress && window.__folioUpdateProgress($pct, $jsState, $jsMsg)",
+                null
+            )
+        }
+    }
+
+    private fun isAllowedUpdateUrl(urlStr: String): Boolean {
+        val uri = runCatching { Uri.parse(urlStr) }.getOrNull() ?: return false
+        if (uri.scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        return host == "github.com" || host.endsWith(".githubusercontent.com")
+    }
+
+    private fun installApkFile(apkFile: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingInstallApk = apkFile
+            emitUpdateProgress(100, "permission", "Allow \"Install unknown apps\" for FolioOffice to install update")
+            runCatching {
+                startActivityForResult(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                    5
+                )
+            }.onFailure {
+                pendingInstallApk = null
+                emitUpdateProgress(-1, "error", "Could not open install permission settings")
+            }
+            return
+        }
+        runCatching {
+            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(apkUri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(installIntent)
+            emitUpdateProgress(100, "installed", "Installer opened")
+        }.onFailure { e ->
+            emitUpdateProgress(-1, "error", "Could not start installer: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadAndInstallUpdate(apkUrl: String, fileName: String) {
+        if (!isAllowedUpdateUrl(apkUrl)) {
+            emitUpdateProgress(-1, "error", "Invalid update download URL")
+            return
+        }
+        if (!updating.compareAndSet(false, true)) return
+        Thread {
+            val dir = File(cacheDir, "updates").apply { mkdirs() }
+            val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .ifBlank { "FolioOffice-update.apk" }
+                .let { if (it.endsWith(".apk", ignoreCase = true)) it else "$it.apk" }
+            val partFile = File(dir, "$safeName.part")
+            val outFile = File(dir, safeName)
+            var conn: HttpURLConnection? = null
+            try {
+                dir.listFiles()?.forEach { old -> if (old != partFile) old.delete() }
+                emitUpdateProgress(0, "downloading", "Connecting…")
+                var currentUrl = apkUrl
+                var redirects = 0
+                while (true) {
+                    if (!isAllowedUpdateUrl(currentUrl)) throw IllegalArgumentException("Blocked redirect host")
+                    val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "FolioOffice-Android")
+                    }
+                    val code = c.responseCode
+                    if (code in 301..308 && code != 304) {
+                        val next = c.getHeaderField("Location") ?: throw IllegalStateException("Empty redirect")
+                        c.disconnect()
+                        if (++redirects > 6) throw IllegalStateException("Too many redirects")
+                        currentUrl = URL(URL(currentUrl), next).toString()
+                        continue
+                    }
+                    conn = c
+                    break
+                }
+                val activeConn = conn!!
+                if (activeConn.responseCode !in 200..299) {
+                    throw IllegalStateException("HTTP ${activeConn.responseCode}")
+                }
+                val total = activeConn.contentLengthLong
+                var downloaded = 0L
+                var lastPct = -2
+                var lastEmitAt = 0L
+                activeConn.inputStream.use { input ->
+                    partFile.outputStream().use { out ->
+                        val buf = ByteArray(16384)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            downloaded += n
+                            val now = System.currentTimeMillis()
+                            val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 99) else -1
+                            if ((pct != lastPct && now - lastEmitAt >= 120L) || (pct < 0 && now - lastEmitAt >= 300L)) {
+                                lastPct = pct
+                                lastEmitAt = now
+                                val mb = String.format(Locale.US, "%.1f MB", downloaded / 1048576.0)
+                                val msg = if (pct >= 0) "Downloading update… $pct% ($mb)" else "Downloading update… $mb"
+                                emitUpdateProgress(pct, "downloading", msg)
+                            }
+                        }
+                        out.flush()
+                    }
+                }
+                if (outFile.exists()) outFile.delete()
+                if (!partFile.renameTo(outFile)) {
+                    partFile.copyTo(outFile, overwrite = true)
+                    partFile.delete()
+                }
+                emitUpdateProgress(100, "ready", "Download complete. Launching installer…")
+                runOnUiThread { installApkFile(outFile) }
+            } catch (e: Exception) {
+                partFile.delete()
+                emitUpdateProgress(-1, "error", "Update failed: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                conn?.disconnect()
+                updating.set(false)
+            }
+        }.start()
+    }
+
     private fun mimeType(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -252,9 +432,11 @@ class MainActivity : Activity() {
         else -> "application/octet-stream"
     }
 
-    private fun launchCreateDocument(file: File, name: String, mime: String) {
+    private fun launchCreateDocument(file: File, name: String, mime: String, docKey: String? = null) {
         pending?.delete()
         pending = file
+        pendingName = name
+        pendingDocKey = docKey?.takeIf { it.isNotBlank() }
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(mime).putExtra(Intent.EXTRA_TITLE, name),
@@ -262,13 +444,49 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun resolveDisplayName(uri: Uri, fallback: String): String = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: fallback
+
     @JavascriptInterface
-    fun save(name: String, data: String) {
+    fun save(name: String, data: String) = saveDoc("", name, data, false)
+
+    @JavascriptInterface
+    fun saveAs(name: String, data: String) = saveDoc("", name, data, true)
+
+    @JavascriptInterface
+    fun saveDoc(docKey: String, name: String, data: String, forcePicker: Boolean) {
+        val bytes = runCatching { Base64.decode(data, Base64.DEFAULT) }.getOrNull()
+        if (bytes == null) {
+            runOnUiThread { Toast.makeText(this, "Not saved, try again", Toast.LENGTH_LONG).show() }
+            return
+        }
+        val key = docKey.trim()
+        if (!forcePicker && key.isNotEmpty()) {
+            val existing = linkedUris[key]
+            if (existing != null) {
+                val ok = runCatching {
+                    contentResolver.openOutputStream(existing.first, "wt")!!.use { out ->
+                        out.write(bytes)
+                        out.flush()
+                    }
+                    true
+                }.getOrDefault(false)
+                if (ok) {
+                    val savedName = resolveDisplayName(existing.first, existing.second)
+                    runOnUiThread { Toast.makeText(this, "Saved $savedName", Toast.LENGTH_SHORT).show() }
+                    return
+                }
+                linkedUris.remove(key)
+            }
+        }
         var file: File? = null
         val saved = runCatching {
             val tmp = File.createTempFile("pending-", ".tmp", cacheDir)
             file = tmp
-            tmp.writeBytes(Base64.decode(data, Base64.DEFAULT))
+            tmp.writeBytes(bytes)
             tmp
         }.getOrNull()
         runOnUiThread {
@@ -277,7 +495,7 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Not saved, try again", Toast.LENGTH_LONG).show()
                 return@runOnUiThread
             }
-            launchCreateDocument(saved, name, mimeType(name))
+            launchCreateDocument(saved, name, mimeType(name), key)
         }
     }
 
@@ -286,6 +504,15 @@ class MainActivity : Activity() {
         if (request == 1) {
             chooser?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, intent))
             chooser = null
+        }
+        if (request == 5) {
+            val apk = pendingInstallApk
+            pendingInstallApk = null
+            if (apk != null && apk.exists() && packageManager.canRequestPackageInstalls()) {
+                installApkFile(apk)
+            } else if (apk != null) {
+                emitUpdateProgress(-1, "error", "Install permission not granted")
+            }
         }
         val uri = intent?.data
         if (request == 3 && result == RESULT_OK) {
@@ -311,7 +538,11 @@ class MainActivity : Activity() {
             startActivity(Intent(this, PdfActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         if (request == 2) {
             val src = pending
+            val requestedName = pendingName ?: "document"
+            val docKey = pendingDocKey
             pending = null
+            pendingName = null
+            pendingDocKey = null
             if (result == RESULT_OK && uri != null && src != null) {
                 val ok = try {
                     contentResolver.openOutputStream(uri, "wt")!!.use { out ->
@@ -324,7 +555,21 @@ class MainActivity : Activity() {
                 } finally {
                     src.delete()
                 }
-                Toast.makeText(this, if (ok) "Saved" else "Not saved, try again", Toast.LENGTH_LONG).show()
+                if (ok) {
+                    val finalName = resolveDisplayName(uri, requestedName)
+                    if (!docKey.isNullOrEmpty()) {
+                        runCatching {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
+                        }
+                        linkedUris[docKey] = uri to finalName
+                    }
+                    Toast.makeText(this, "Saved $finalName", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Not saved, try again", Toast.LENGTH_LONG).show()
+                }
             } else {
                 src?.delete()
             }

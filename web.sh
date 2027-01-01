@@ -5,9 +5,11 @@ git init -q upstream && cd upstream
 git fetch -q --depth 1 https://github.com/ranuts/document f9ffc10acf56a67a981e6f3ba7c0b528734747bd && git checkout -q FETCH_HEAD
 corepack enable
 pnpm install --frozen-lockfile
-# Cleaner editor: compact bars, no side menu or status bar
-sed -i 's/hideRightMenu: true,/hideRightMenu: true, compactToolbar: true, compactHeader: true, layout: { leftMenu: false, statusBar: false },/' lib/onlyoffice-editor.ts
+# Cleaner editor: compact bars, always-enabled Save, Save As event, no side menu or status bar
+sed -i 's/hideRightMenu: true,/hideRightMenu: true, compactToolbar: true, compactHeader: true, forcesave: true, layout: { leftMenu: false, statusBar: false },/' lib/onlyoffice-editor.ts
+sed -i 's/onDownloadAs: () => {},/onDownloadAs: () => {}, onRequestSaveAs: (e: unknown) => { window.dispatchEvent(new CustomEvent("folio-save-as", { detail: (e as { data?: unknown })?.data })); },/' lib/onlyoffice-editor.ts
 grep -q 'compactToolbar: true' lib/onlyoffice-editor.ts
+grep -q 'onRequestSaveAs' lib/onlyoffice-editor.ts
 pnpm run build
 cp ../overlay/docon.js LICENSE NOTICE dist/
 sed -i 's#<head>#<head><script src="/docon.js"></script>#' dist/index.html dist/editor.html dist/history.html
