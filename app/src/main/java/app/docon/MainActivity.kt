@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
     private var pendingInstallApk: File? = null
     private val linkedUris = mutableMapOf<String, Pair<Uri, String>>()
     private val updating = AtomicBoolean(false)
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -51,12 +53,31 @@ class MainActivity : Activity() {
             }).build()
         web = WebView(this)
         web.settings.javaScriptEnabled = true
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = true
         web.settings.domStorageEnabled = true
+        web.settings.cacheMode = WebSettings.LOAD_DEFAULT
         web.addJavascriptInterface(this, "Native")
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
-                if (r.url.host == "appassets.androidplatform.net") loader.shouldInterceptRequest(r.url)
-                else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (r.url.host != "appassets.androidplatform.net") {
+                    return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                }
+                val resp = loader.shouldInterceptRequest(r.url) ?: return null
+                val path = r.url.path?.lowercase(Locale.US) ?: ""
+                val isStatic = path.endsWith(".wasm") || path.endsWith(".wasm.br") ||
+                    (path.endsWith(".js") && !path.endsWith("/docon.js")) ||
+                    path.endsWith(".mjs") || path.endsWith(".css") ||
+                    path.endsWith(".woff2") || path.endsWith(".woff") || path.endsWith(".ttf") ||
+                    path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") ||
+                    path.endsWith(".webp") || path.endsWith(".svg") || path.endsWith(".ico")
+                if (isStatic) {
+                    val headers = HashMap(resp.responseHeaders ?: emptyMap())
+                    headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                    resp.responseHeaders = headers
+                }
+                return resp
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
@@ -69,7 +90,34 @@ class MainActivity : Activity() {
         setContentView(web)
         web.fitsSystemWindows = true
         applySystemBars()
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = pushNetState()
+            override fun onLost(network: Network) {
+                pushNetState()
+                if (::web.isInitialized) web.postDelayed({ pushNetState() }, 150)
+            }
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = pushNetState()
+        }
+        runCatching {
+            cm?.registerDefaultNetworkCallback(cb)
+            netCallback = cb
+        }
         web.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    private fun pushNetState() {
+        val online = isOnline()
+        runOnUiThread {
+            if (::web.isInitialized) {
+                web.evaluateJavascript("window.__folioNet && window.__folioNet($online)", null)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pushNetState()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -131,6 +179,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        netCallback?.let { cb ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        netCallback = null
         if (isFinishing) pending?.delete()
         super.onDestroy()
     }
@@ -158,7 +210,7 @@ class MainActivity : Activity() {
     fun appVersion(): String = runCatching {
         @Suppress("DEPRECATION")
         packageManager.getPackageInfo(packageName, 0).versionName
-    }.getOrNull() ?: "0.2.9"
+    }.getOrNull() ?: "0.3.0"
 
     @JavascriptInterface
     fun getThemeMode(): String =
@@ -463,7 +515,8 @@ class MainActivity : Activity() {
             runOnUiThread { Toast.makeText(this, "Not saved, try again", Toast.LENGTH_LONG).show() }
             return
         }
-        val key = docKey.trim()
+        // A PDF export must never overwrite the DOCX it came from: link files per format
+        val key = docKey.trim().let { if (it.isEmpty()) it else it + "|" + name.substringAfterLast('.').lowercase(Locale.US) }
         if (!forcePicker && key.isNotEmpty()) {
             val existing = linkedUris[key]
             if (existing != null) {
@@ -584,7 +637,14 @@ class MainActivity : Activity() {
                 .setTitle("Return to Home?")
                 .setMessage("Unsaved changes will be lost.")
                 .setPositiveButton("Go Home") { _, _ ->
-                    web.loadUrl("https://appassets.androidplatform.net/index.html")
+                    web.evaluateJavascript("window.__folioFlushRecovery ? window.__folioFlushRecovery() : false") { result ->
+                        val delay = if (result == "true") 260L else 0L
+                        web.postDelayed({
+                            if (!isFinishing && !isDestroyed) {
+                                web.loadUrl("https://appassets.androidplatform.net/index.html")
+                            }
+                        }, delay)
+                    }
                 }
                 .setNegativeButton("Stay", null)
                 .show()

@@ -45,7 +45,10 @@
   };
   window.__folioMarkSaveAs = markSaveAs;
   window.addEventListener('folio-save-as', () => {
-    if (Date.now() - (window.__folioLastStreamAt || 0) > 2000) markSaveAs(true);
+    if (Date.now() - (window.__folioLastStreamAt || 0) > 2000) {
+      window.__folioManualSaveUntil = Date.now() + 15000;
+      markSaveAs(true);
+    }
   });
 
   const seenDocs = new WeakSet();
@@ -53,13 +56,27 @@
   const dlHookedWins = new WeakSet();
 
   const currentDocKey = (fallback) => {
-    try { return new URLSearchParams(location.search).get('saved') || fallback || ''; } catch { return fallback || ''; }
+    try {
+      const saved = new URLSearchParams(location.search).get('saved');
+      if (saved) return saved;
+    } catch {}
+    return String(fallback || '').replace(/\.[^/.]+$/, '');
   };
 
   const sendDownload = (a, win) => {
     if (!window.Native || !a?.download || !/^(blob|data):/i.test(a.href)) return false;
+    const now = Date.now();
     const forcePicker = saveAsIntent;
+    const isManual = forcePicker || now < (window.__folioManualSaveUntil || 0);
+    if (!isManual && now < (window.__folioSuppressDownloadUntil || 0)) {
+      markSaveAs(false);
+      if (/^blob:/i.test(a.href)) {
+        try { (win?.URL || URL).revokeObjectURL?.(a.href); } catch {}
+      }
+      return true;
+    }
     markSaveAs(false);
+    window.__folioManualSaveUntil = 0;
     const fetcher = typeof win?.fetch === 'function' ? win.fetch.bind(win) : fetch;
     const Reader = win?.FileReader || FileReader;
     fetcher(a.href).then((r) => r.blob()).then((b) => {
@@ -231,10 +248,17 @@ addEventListener('DOMContentLoaded', () => {
   #folio nav{display:flex!important;position:absolute;left:18px;bottom:20px;gap:4px;padding:6px;border-radius:99px;background:var(--nav-track);border:1px solid var(--nav-border);color:var(--nav-inactive-fg);box-shadow:var(--nav-shadow);touch-action:none;user-select:none}
   #folio nav .nav-pill{position:absolute;left:6px;top:6px;width:54px;height:46px;border-radius:99px;background:var(--nav-pill);transition:transform .34s cubic-bezier(0.22,1,0.36,1);pointer-events:none}
   #folio.recent nav .nav-pill{transform:translateX(58px)}
-  #folio nav button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:54px;height:46px;border-radius:99px;color:var(--nav-inactive-fg);transition:color .22s ease}
+  #folio nav button{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:54px;height:46px;border-radius:99px;color:var(--nav-inactive-fg);transition:color .22s ease}
+  #folio nav button svg{width:20px;height:20px;flex:none;transition:width .18s ease,height .18s ease}
+  #folio nav:not(.scrubbing) button.sel svg{width:18px;height:18px}
+  #folio nav button::after{font:600 9.5px/1 system-ui;opacity:0;max-height:0;overflow:hidden;transform:translateY(2px);transition:opacity .18s ease,transform .18s ease,max-height .18s ease;pointer-events:none;white-space:nowrap}
+  #folio nav button[data-tab="home"]::after{content:"Home"}
+  #folio nav button[data-tab="saved"]::after{content:"Recent"}
+  #folio nav:not(.scrubbing) button.sel::after{opacity:1;max-height:12px;transform:translateY(0)}
+  #folio nav.scrubbing button.sel::after{opacity:0!important;max-height:0!important}
   #folio nav button:active{transform:none}
   #folio nav button.sel{color:var(--nav-active-fg)}
-  #folio nav.scrub .nav-pill,#folio .fx-track.scrub{transition:none!important}
+  #folio nav.scrub .nav-pill,#folio nav.scrubbing .nav-pill,#folio .fx-track.scrub{transition:none!important}
   @media(prefers-color-scheme:dark){
     #folio:not([data-theme="light"]):not([data-theme="dynamic-light"]):not([data-theme="dynamic-dark"]){
       --bg:#121116;--fg:#f4f2f8;--tile:#211f29;--tile-border:#ffffff1a;--pill-bg:#ffffff12;--gear-bg:#ffffff14;
@@ -344,36 +368,46 @@ addEventListener('DOMContentLoaded', () => {
   home._setTab = setTab;
 
   let scrub = null;
+  const setScrubbing = (on) => {
+    nav.classList.toggle('scrub', on);
+    nav.classList.toggle('scrubbing', on);
+    track.classList.toggle('scrub', on);
+  };
   nav.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
     scrub = { id: e.pointerId, x0: e.clientX, moved: false, loaded: false, p: home.classList.contains('recent') ? 1 : 0 };
   });
-  nav.addEventListener('pointermove', (e) => {
-    if (!scrub || e.pointerId !== scrub.id) return;
-    if (!scrub.moved && Math.abs(e.clientX - scrub.x0) < 5) return;
+  const handleScrubMove = (clientX, pointerId) => {
+    if (!scrub || (pointerId !== undefined && pointerId !== scrub.id)) return;
+    if (!scrub.moved && Math.abs(clientX - scrub.x0) < 5) return;
     if (!scrub.moved) {
       scrub.moved = true;
-      nav.setPointerCapture?.(e.pointerId);
-      nav.classList.add('scrub');
-      track.classList.add('scrub');
+      if (pointerId !== undefined) nav.setPointerCapture?.(pointerId);
+      setScrubbing(true);
       if (!scrub.loaded) { scrub.loaded = true; loadRecent(); }
     }
     const r = nav.getBoundingClientRect();
-    const p = Math.max(0, Math.min(1, (e.clientX - r.left - 33) / 58));
+    const p = Math.max(0, Math.min(1, (clientX - r.left - 33) / 58));
     scrub.p = p;
     navPill.style.transform = `translateX(${(p * 58).toFixed(2)}px)`;
     navBtns[0].classList.toggle('sel', p < 0.5);
     navBtns[1].classList.toggle('sel', p >= 0.5);
     track.style.transform = `translateX(${(-50 * p).toFixed(2)}%)`;
-  });
+  };
+  nav.addEventListener('pointermove', (e) => handleScrubMove(e.clientX, e.pointerId));
+  nav.addEventListener('touchmove', (e) => {
+    if (e.touches?.[0]) handleScrubMove(e.touches[0].clientX);
+  }, { passive: true });
   const endScrub = (e) => {
-    if (!scrub || e.pointerId !== scrub.id) return;
+    if (!scrub || (e?.pointerId !== undefined && e.pointerId !== scrub.id)) {
+      setScrubbing(false);
+      return;
+    }
     const wasMoved = scrub.moved;
     const p = scrub.p;
     scrub = null;
+    setScrubbing(false);
     if (!wasMoved) return;
-    nav.classList.remove('scrub');
-    track.classList.remove('scrub');
     navPill.style.transform = '';
     track.style.transform = '';
     setTab(p >= 0.5 ? 'saved' : 'home');
@@ -381,6 +415,8 @@ addEventListener('DOMContentLoaded', () => {
   };
   nav.addEventListener('pointerup', endScrub);
   nav.addEventListener('pointercancel', endScrub);
+  nav.addEventListener('touchend', () => endScrub());
+  nav.addEventListener('touchcancel', () => endScrub());
 
   home.onclick = (e) => {
     const t = e.target.closest('button,.shade');
@@ -412,11 +448,13 @@ addEventListener('DOMContentLoaded', () => {
     try { if (typeof window.Native?.isOnline === 'function') online = !!window.Native.isOnline(); } catch {}
     return online;
   };
-  const syncNet = () => {
-    const online = checkOnline();
-    pill.classList.toggle('online', online);
-    pillTxt.textContent = online ? 'Online' : 'Offline';
+  const setNetPill = (online) => {
+    const isOn = !!online;
+    pill.classList.toggle('online', isOn);
+    pillTxt.textContent = isOn ? 'Online' : 'Offline';
   };
+  window.__folioNet = setNetPill;
+  const syncNet = () => setNetPill(checkOnline());
   syncNet();
   addEventListener('online', syncNet);
   addEventListener('offline', syncNet);
@@ -429,9 +467,16 @@ addEventListener('DOMContentLoaded', () => {
   }
 
   setTimeout(() => {
-    fetch('/editor.html', { cache: 'force-cache' }).catch(() => {});
-    fetch('/sdkjs/common/wasm/x2t/x2t.wasm.br', { cache: 'force-cache' }).catch(() => {});
-  }, 800);
+    for (const u of [
+      '/editor',
+      '/editor.html',
+      '/sdkjs/common/wasm/x2t/x2t.wasm.br',
+      '/sdkjs/common/wasm/x2t/x2t.js',
+      '/web-apps/apps/api/documents/api.js',
+    ]) {
+      fetch(u, { cache: 'force-cache', priority: 'low' }).catch(() => {});
+    }
+  }, 1500);
 
   // Silent background update check on launch when online.
   const badge = home.querySelector('.gear .badge');
@@ -451,7 +496,7 @@ addEventListener('DOMContentLoaded', () => {
       badge.hidden = false;
       if (!bannerDismissed) {
         bannerTitle.textContent = `Update available: v${res.latest}`;
-        bannerSub.textContent = `Current version: v${res.current || window.Native.appVersion?.() || '0.2.9'}`;
+        bannerSub.textContent = `Current version: v${res.current || window.Native.appVersion?.() || '0.3.0'}`;
         banner.hidden = false;
       }
       const dlUrl = res.url || 'https://github.com/Shadow0004/FolioOffice/releases/latest';
@@ -549,13 +594,13 @@ addEventListener('DOMContentLoaded', () => {
   refreshUiTheme();
 
   document.head.append(el('style', { textContent: `
-  .fx-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483644;display:flex;align-items:center;gap:3px;padding:5px;border-radius:32px;background:var(--fx-bar-bg);border:1px solid var(--fx-bar-border);color:var(--fx-bar-fg);box-shadow:0 12px 32px #0006;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .fx-bar{position:fixed;left:0;right:0;bottom:14px;margin-inline:auto;width:fit-content;z-index:2147483644;display:flex;align-items:center;gap:3px;padding:5px;border-radius:32px;background:var(--fx-bar-bg);border:1px solid var(--fx-bar-border);color:var(--fx-bar-fg);box-shadow:0 12px 32px #0006;max-width:calc((100vw - 16px) / var(--fx-z,1));overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;zoom:var(--fx-z,1)}
   .fx-bar::-webkit-scrollbar{display:none}
   .fx-bar button{flex:none;min-width:36px;height:42px;padding:0 6px;border:0;border-radius:21px;background:none;color:var(--fx-bar-fg);font:600 17px system-ui;transition:transform .12s,background .12s}
   .fx-bar button:active{transform:scale(.94);background:var(--fx-card)}
   .fx-bar .main{background:var(--fx-accent);color:var(--fx-on-pri);padding:0 13px;font-size:13.5px;white-space:nowrap}
   .fx-scrim{position:fixed;inset:0;z-index:2147483646;background:#0009;animation:fxFade .18s both}
-  .fx-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:80%;overflow:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--fx-bg);color:var(--fx-fg);border-top:1px solid var(--fx-border);box-shadow:0 -10px 40px #0007;font:15px system-ui}
+  .fx-sheet{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;max-height:80%;overflow:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--fx-bg);color:var(--fx-fg);border-top:1px solid var(--fx-border);box-shadow:0 -10px 40px #0007;font:15px system-ui;zoom:var(--fx-z,1)}
   .fx-sheet .fx-rich{box-sizing:border-box;width:100%;min-height:112px;max-height:220px;overflow:auto;border:1px solid var(--fx-border);border-radius:18px;padding:14px;background:var(--fx-card);color:var(--fx-fg);font:16px/1.45 system-ui;outline:none}
   .fx-sheet .fx-rich:focus{border-color:var(--fx-accent)}
   .fx-sheet .fx-rich:empty::before{content:attr(data-placeholder);opacity:.5;pointer-events:none}
@@ -580,9 +625,9 @@ addEventListener('DOMContentLoaded', () => {
   .fx-prog{position:relative;height:4px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--fx-accent) 22%,transparent);pointer-events:none}
   .fx-prog .fill{position:absolute;inset:0 auto 0 0;width:45%;border-radius:99px;background:var(--fx-accent);transition:width .16s ease}
   .fx-prog.indet .fill{width:45%;animation:fxSlide 1.25s cubic-bezier(.4,0,.2,1) infinite}
-  .fx-prog.top{position:fixed;left:0;right:0;top:0;z-index:2147483647;transition:opacity .3s ease}
+  .fx-prog.top{position:fixed;left:0;right:0;top:0;z-index:2147483647;transition:opacity .3s ease;zoom:var(--fx-z,1)}
   .fx-prog.out{opacity:0}
-  .fx-toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:2147483647;padding:10px 18px;border-radius:99px;background:var(--fx-bg);color:var(--fx-fg);border:1px solid var(--fx-border);box-shadow:0 8px 24px #0006;font:600 13.5px system-ui;white-space:nowrap;animation:fxFade .18s both}
+  .fx-toast{position:fixed;left:0;right:0;bottom:74px;margin-inline:auto;width:fit-content;max-width:calc((100vw - 24px) / var(--fx-z,1));z-index:2147483647;padding:10px 18px;border-radius:99px;background:var(--fx-bg);color:var(--fx-fg);border:1px solid var(--fx-border);box-shadow:0 8px 24px #0006;font:600 13.5px system-ui;white-space:nowrap;animation:fxFade .18s both;zoom:var(--fx-z,1)}
   @keyframes fxFade{from{opacity:0}}
   @keyframes fxSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}` }));
 
@@ -742,7 +787,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const settings = () => {
-    const ver = window.Native.appVersion?.() || '0.2.9';
+    const ver = window.Native.appVersion?.() || '0.3.0';
     const curTheme = window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
     const seg = el('div', { className: 'seg' });
     const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark'], ['dynamic', 'Dynamic']].map(([mode, label]) => {
@@ -864,14 +909,20 @@ addEventListener('DOMContentLoaded', () => {
   const progGuard = setTimeout(hideProg, 25000);
   if (find()) hideProg();
 
-  const kind = (win = window) => {
+  const insideEditor = (name, win = window) => {
     try {
-      const p = win.location.pathname;
-      if (/pdfeditor/.test(p)) return 'pdf';
-      const hit = /(presentation|spreadsheet)editor/.exec(p);
-      if (hit) return hit[1];
-      for (const f of win.document.querySelectorAll('iframe')) { const k = kind(f.contentWindow); if (k) return k; }
+      if ((win.location?.pathname || '').includes(name)) return true;
+      for (const f of win.document.querySelectorAll('iframe')) {
+        if (insideEditor(name, f.contentWindow)) return true;
+      }
     } catch {}
+    return false;
+  };
+
+  const kind = () => {
+    if (insideEditor('pdfeditor')) return 'pdf';
+    if (insideEditor('presentationeditor')) return 'presentation';
+    if (insideEditor('spreadsheeteditor')) return 'spreadsheet';
     return 'document';
   };
 
@@ -884,7 +935,7 @@ addEventListener('DOMContentLoaded', () => {
     return fallback || 'Untitled';
   };
 
-  const upsertHistoryFromStream = async (fileName, buffer) => {
+  const upsertHistoryFromStream = async (fileName, buffer, markDiskSaved = true) => {
     try {
       const bytes = new Uint8Array(buffer);
       const req = indexedDB.open('document-history', 3);
@@ -932,7 +983,7 @@ addEventListener('DOMContentLoaded', () => {
             totalBytes: (existing.totalBytes || 0) + bytes.byteLength,
             updatedAt: now,
             lastOpenedAt: now,
-            savedToDiskAt: now,
+            ...(markDiskSaved ? { savedToDiskAt: now } : {}),
             revCount: (existing.revCount || 0) + 1,
             nextRev: rev + 1,
           } : {
@@ -946,7 +997,7 @@ addEventListener('DOMContentLoaded', () => {
             createdAt: now,
             updatedAt: now,
             lastOpenedAt: now,
-            savedToDiskAt: now,
+            ...(markDiskSaved ? { savedToDiskAt: now } : {}),
             revCount: 1,
             nextRev: 1,
           };
@@ -970,21 +1021,25 @@ addEventListener('DOMContentLoaded', () => {
     if (!data || data.type !== 'onlyoffice-file-stream' || !(data.buffer instanceof ArrayBuffer)) return;
     lastStreamAt = Date.now();
     window.__folioLastStreamAt = lastStreamAt;
+    const isManual = lastStreamAt < (window.__folioManualSaveUntil || 0);
+    if (!isManual) window.__folioSuppressDownloadUntil = lastStreamAt + 5000;
     const savedName = data.fileName || docDisplayName('document.' + (data.fileType || 'docx'));
-    void upsertHistoryFromStream(savedName, data.buffer);
-    if (Date.now() - lastExplicitSaveAt < 10000) {
+    void upsertHistoryFromStream(savedName, data.buffer, isManual);
+    if (isManual && Date.now() - lastExplicitSaveAt < 10000) {
       showToast('Saved ' + savedName);
     }
   });
 
   const triggerManualSave = () => {
+    window.__folioManualSaveUntil = Date.now() + 15000;
+    const api = find();
+    api?.asc_closeCellEditor?.();
     lastExplicitSaveAt = Date.now();
     const startedAt = lastExplicitSaveAt;
     setTimeout(() => {
       if (lastStreamAt >= startedAt) return;
-      const api = find();
-      if (api?.asc_Save) api.asc_Save();
-    }, 160);
+      (find() || api)?.asc_Save?.();
+    }, 85);
   };
 
   const call = (...names) => {
@@ -1388,6 +1443,7 @@ addEventListener('DOMContentLoaded', () => {
               if (!(actEl?.tagName === 'TEXTAREA' || d.querySelector('[class*=caret]'))) return;
             }
             lastAuto = Date.now();
+            if (wide && kind() === 'document' && !userPinched) scheduleWordFit(250);
             compose();
           }, 210);
         }, { passive: true, capture: true });
@@ -1399,7 +1455,9 @@ addEventListener('DOMContentLoaded', () => {
           if (elTarget.closest('#fm-btn-save, #slot-btn-save, #slot-btn-dt-save')) {
             window.__folioMarkSaveAs?.(false);
             triggerManualSave();
-          } else if (elTarget.closest('#fm-btn-save-copy, #fm-btn-download, #slot-hbtn-download, #panel-saveas .item, #panel-save-copy .item')) {
+          } else if (elTarget.closest('#fm-btn-save-copy, #fm-btn-download, #slot-hbtn-download, #panel-saveas, #panel-save-copy')) {
+            find()?.asc_closeCellEditor?.();
+            window.__folioManualSaveUntil = Date.now() + 15000;
             window.__folioMarkSaveAs?.(true);
           }
         }, true);
@@ -1464,4 +1522,63 @@ addEventListener('DOMContentLoaded', () => {
     bar.append(b);
   }
   document.body.append(bar);
+
+  // Word portrait landscape-width layout, cursor/keyboard/resize Fit-to-Width, and silent recovery saves.
+  let wide = false;
+  let fitTimer = 0;
+  const scheduleWordFit = (delay = 250) => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => {
+      if (kind() === 'document' && !userPinched) find()?.zoomFitToWidth?.();
+    }, delay);
+  };
+
+  let widenPoll = 0;
+  const widenWord = () => {
+    if (wide || !insideEditor('documenteditor')) return;
+    if (!find()) return;
+    clearInterval(widenPoll);
+    widenPoll = 0;
+    const phone = Math.min(window.innerWidth || 0, document.documentElement.clientWidth || window.innerWidth || 0) || 390;
+    if (phone >= 640) return;
+    wide = true;
+    let vp = document.querySelector('meta[name="viewport"]');
+    if (!vp) {
+      vp = document.createElement('meta');
+      vp.name = 'viewport';
+      document.head.prepend(vp);
+    }
+    vp.setAttribute('content', 'width=720');
+    const z = Math.max(1, 720 / phone);
+    document.documentElement.style.setProperty('--fx-z', z.toFixed(4));
+    scheduleWordFit(350);
+    setTimeout(() => { if (!userPinched) find()?.zoomFitToWidth?.(); }, 800);
+  };
+  widenPoll = setInterval(widenWord, 400);
+  setTimeout(() => { clearInterval(widenPoll); widenPoll = 0; }, 25000);
+  widenWord();
+
+  window.visualViewport?.addEventListener('resize', () => {
+    if (wide) scheduleWordFit(200);
+  });
+  addEventListener('resize', () => {
+    if (wide) scheduleWordFit(250);
+  });
+
+  const runBackgroundRecovery = (closeCell) => {
+    if (Date.now() < (window.__folioManualSaveUntil || 0)) return false;
+    const api = find();
+    if (!api || kind() === 'pdf') return false;
+    if (closeCell) api.asc_closeCellEditor?.();
+    api.asc_Save?.();
+    return true;
+  };
+  window.__folioFlushRecovery = () => runBackgroundRecovery(true);
+  setInterval(() => {
+    if (!document.hidden) runBackgroundRecovery(false);
+  }, 20000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) runBackgroundRecovery(true);
+  });
+  addEventListener('pagehide', () => runBackgroundRecovery(true));
 });
