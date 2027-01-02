@@ -363,10 +363,10 @@ addEventListener('DOMContentLoaded', () => {
   const nav = home.querySelector('nav');
   const track = home.querySelector('.fx-track');
   const navPill = nav.querySelector('.nav-pill');
-  const navBtns = [...nav.querySelectorAll('button')];
+  const navBtns = [...nav.querySelectorAll('button[data-tab]')];
   const loadRecent = () => home.dispatchEvent(new CustomEvent('folio:recent'));
   const syncPill = () => {
-    const active = nav.querySelector('button.sel') || navBtns[0];
+    const active = nav.querySelector('button[data-tab].sel') || navBtns[0];
     if (!active) return;
     const baseLeft = 6;
     const offset = Math.max(0, active.offsetLeft - baseLeft);
@@ -395,6 +395,7 @@ addEventListener('DOMContentLoaded', () => {
   };
   nav.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
+    if (e.target.closest?.('.fx-plus')) return;
     scrub = { id: e.pointerId, x0: e.clientX, moved: false, loaded: false, p: home.classList.contains('recent') ? 1 : 0 };
   });
   const handleScrubMove = (clientX, pointerId) => {
@@ -444,7 +445,7 @@ addEventListener('DOMContentLoaded', () => {
   vp.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
     if (home.classList.contains('on') || window.__folioSheetOpen?.()) return;
-    if (e.target?.closest?.('nav')) return;
+    if (e.target?.closest?.('nav,.rec-row')) return;
     pageSwipe = {
       id: e.pointerId,
       x0: e.clientX,
@@ -677,7 +678,7 @@ addEventListener('DOMContentLoaded', () => {
       badge.hidden = false;
       if (!bannerDismissed) {
         bannerTitle.textContent = `Update available: v${res.latest}`;
-        bannerSub.textContent = `Current version: v${res.current || window.Native.appVersion?.() || '0.3.0'}`;
+        bannerSub.textContent = `Current version: v${res.current || window.Native.appVersion?.() || '0.5.1'}`;
         banner.hidden = false;
       }
       const dlUrl = res.url || 'https://github.com/Shadow0004/FolioOffice/releases/latest';
@@ -803,6 +804,9 @@ addEventListener('DOMContentLoaded', () => {
   .fx-sheet .stat{margin:12px 0 6px;font-size:14px}
   .fx-sheet .act{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
   .fx-sheet .act button{margin:0}
+  .fx-sheet .act-col{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .fx-sheet .act-col button{width:100%;margin:0;padding:13px 16px;text-align:center}
+  .fx-sheet .act-col button.danger{background:#ef444424;color:#ef4444}
   .fx-sheet .pri{background:var(--fx-accent);color:var(--fx-on-pri)}
   .fx-prog{position:relative;height:4px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--fx-accent) 22%,transparent);pointer-events:none}
   .fx-prog .fill{position:absolute;inset:0 auto 0 0;width:45%;border-radius:99px;background:var(--fx-accent);transition:width .16s ease}
@@ -836,6 +840,7 @@ addEventListener('DOMContentLoaded', () => {
     document.body.append(scrim);
   };
   window.__folioSheetOpen = () => !!sheet;
+  window.__folioSheet = { show, close, el, setOnScrim: (fn) => { onScrim = fn; } };
 
   let toastTimer = 0;
   let toastNode = null;
@@ -1022,7 +1027,7 @@ addEventListener('DOMContentLoaded', () => {
   };
 
   const settings = () => {
-    const ver = window.Native.appVersion?.() || '0.5.0';
+    const ver = window.Native.appVersion?.() || '0.5.1';
     const curTheme = window.Native.getThemeMode?.() || localStorage.getItem('folio_theme') || 'system';
     const seg = el('div', { className: 'seg' });
     const themeBtns = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark'], ['dynamic', 'Dynamic']].map(([mode, label]) => {
@@ -2037,17 +2042,17 @@ addEventListener('DOMContentLoaded', () => {
     grid.replaceChildren();
     if (!bar) {
       const table = document.createElement('table');
-      const c0 = Math.max(0, c - 1);
-      const r0 = Math.max(0, r - 1);
+      const c0 = 0, cols = Math.max(8, c + 4), rows = Math.max(40, r + 15);
+      const r0 = 0;
       const head = table.insertRow();
       head.append(document.createElement('th'));
-      for (let x = c0; x < c0 + 3; x++) {
+      for (let x = c0; x < cols; x++) {
         head.append(Object.assign(document.createElement('th'), { textContent: letters(x) }));
       }
-      for (let y = r0; y < r0 + 4; y++) {
+      for (let y = r0; y < rows; y++) {
         const row = table.insertRow();
         row.append(Object.assign(document.createElement('th'), { textContent: y + 1 }));
-        for (let x = c0; x < c0 + 3; x++) {
+        for (let x = c0; x < cols; x++) {
           const cell = row.insertCell();
           const id = letters(x) + (y + 1);
           cell.textContent = value(a, y, x);
@@ -2205,15 +2210,74 @@ addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('bef
 
 // Type box opens by itself only if the person chooses that in Settings.
 window.__folioAuto = () => { try { return localStorage.getItem('folio_auto_type') === '1'; } catch { return false; } };
-// Sliding pill for the choices in Settings.
+// Sliding pill for the choices in Settings (supports both tap and touch-scrubbing).
 window.__folioSlide = (seg) => {
   const pill = document.createElement('i'); pill.className = 'slide'; seg.prepend(pill);
-  const move = () => { const on = seg.querySelector('button.on'); if (on) Object.assign(pill.style, { width: on.offsetWidth + 'px', height: on.offsetHeight + 'px', transform: `translate(${on.offsetLeft}px, ${on.offsetTop}px)` }); };
-  seg.addEventListener('click', () => setTimeout(move));
+  const btns = [...seg.querySelectorAll('button')];
+  const move = (target) => {
+    const on = target || seg.querySelector('button.on');
+    if (on) Object.assign(pill.style, { width: on.offsetWidth + 'px', height: on.offsetHeight + 'px', transform: `translate(${on.offsetLeft}px, ${on.offsetTop}px)` });
+  };
+  let drag = null;
+  let skipClickUntil = 0;
+  const hitAt = (clientX) => {
+    let best = btns[0], bestDist = Infinity;
+    for (const b of btns) {
+      const r = b.getBoundingClientRect();
+      const d = Math.abs(clientX - (r.left + r.width / 2));
+      if (d < bestDist) { bestDist = d; best = b; }
+    }
+    return best;
+  };
+  seg.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    drag = { id: e.pointerId, x0: e.clientX, moved: false, hit: seg.querySelector('button.on') || btns[0] };
+  });
+  seg.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id || !btns.length) return;
+    if (!drag.moved && Math.abs(e.clientX - drag.x0) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      seg.setPointerCapture?.(e.pointerId);
+      seg.classList.add('scrub');
+    }
+    const r = seg.getBoundingClientRect();
+    const first = btns[0], last = btns[btns.length - 1];
+    const hit = hitAt(e.clientX);
+    drag.hit = hit;
+    const w = hit.offsetWidth;
+    const tx = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - w, (e.clientX - r.left) - w / 2));
+    Object.assign(pill.style, { width: w + 'px', height: hit.offsetHeight + 'px', transform: `translate(${tx.toFixed(1)}px, ${hit.offsetTop}px)` });
+    btns.forEach((b) => b.classList.toggle('on', b === hit));
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    seg.classList.remove('scrub');
+    if (!d.moved) return;
+    skipClickUntil = Date.now() + 260;
+    d.hit?.click();
+    requestAnimationFrame(() => move(d.hit));
+  };
+  seg.addEventListener('pointerup', endDrag);
+  seg.addEventListener('pointercancel', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    seg.classList.remove('scrub');
+    move();
+  });
+  seg.addEventListener('click', (e) => {
+    if (e.isTrusted && Date.now() < skipClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
+  }, true);
+  seg.addEventListener('click', () => {
+    setTimeout(() => move());
+  });
   move();
+  requestAnimationFrame(() => move());
 };
 addEventListener('DOMContentLoaded', () => {
-  document.head.insertAdjacentHTML('beforeend', '<style>.seg{position:relative}.seg .slide{position:absolute;left:0;top:0;border-radius:14px;background:var(--fx-accent,var(--accent,#5b4bd6));transition:transform .28s cubic-bezier(.3,1.3,.5,1),width .28s}.seg button{position:relative;z-index:1}.seg .slide~button.on{background:transparent!important;color:var(--fx-on-pri,#fff)!important}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>.seg{position:relative;touch-action:none;user-select:none}.seg .slide{position:absolute;left:0;top:0;border-radius:14px;background:var(--fx-accent,var(--accent,#5b4bd6));transition:transform .28s cubic-bezier(.3,1.3,.5,1),width .28s}.seg.scrub .slide{transition:none!important}.seg button{position:relative;z-index:1}.seg .slide~button.on{background:transparent!important;color:var(--fx-on-pri,#fff)!important}</style>');
   if (!location.pathname.startsWith('/editor')) return;
   // "More" with the keyboard open: close the keyboard first, then open the menu.
   const hooked = new WeakSet();
@@ -2223,9 +2287,10 @@ addEventListener('DOMContentLoaded', () => {
       if (!hooked.has(d)) {
         hooked.add(d);
         d.addEventListener('touchstart', (e) => {
-          const more = e.target.closest?.('.btn-more, .btn-more-vertical');
+          const more = e.target.closest?.('.btn-more, .btn-more-vertical, [id*="btn-more"]');
           const view = window.visualViewport;
-          if (!more || !view || view.height * view.scale > screen.height * 0.7) return;
+          const kbdOpen = !!view && (view.height < window.innerHeight * 0.82 || view.height * view.scale <= screen.height * 0.7);
+          if (!more || !kbdOpen) return;
           e.preventDefault(); e.stopPropagation();
           d.activeElement?.blur(); document.activeElement?.blur();
           setTimeout(() => more.click(), 600);
@@ -2285,3 +2350,172 @@ addEventListener('DOMContentLoaded', () => {
     });
   }, true);
 })();
+
+addEventListener('DOMContentLoaded', () => {
+  if (!window.Native) return;
+  const css = (t) => document.head.insertAdjacentHTML('beforeend', `<style>${t}</style>`);
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const walk = (test, w = window) => {
+    try {
+      const r = test(w); if (r) return r;
+      for (const f of w.document.querySelectorAll('iframe')) { const x = walk(test, f.contentWindow); if (x) return x; }
+    } catch {}
+  };
+
+  if (location.pathname.startsWith('/editor')) {
+    // Slim docked toolbar. The full ribbon stays tucked away until More is tapped.
+    css(`#fx-grid .g{max-height:34vh;overflow:auto;margin-bottom:8px}#fx-grid table{width:max-content!important;margin:0!important}#fx-grid td{min-width:84px;max-width:84px}
+    .fx-bar{left:0!important;right:0!important;bottom:0!important;transform:none!important;max-width:none!important;width:auto!important;border-radius:16px 16px 0 0!important;overflow-x:auto;justify-content:flex-start!important}
+    .fx-bar button{flex:none}`);
+    const api = () => walk((w) => w.Asc?.editor || w.editor);
+    let ribbon = false, align = 0;
+    const apply = (forceResize = false) => walk((w) => {
+      const d = w.document;
+      if (d.getElementById('toolbar')) {
+        let st = d.getElementById('fx-slim');
+        if (!st) d.head.append(st = Object.assign(d.createElement('style'), { id: 'fx-slim' }));
+        const want = ribbon ? '' : '#toolbar .box-panels,.toolbar .box-panels{height:0!important;min-height:0!important;overflow:hidden!important;padding:0!important;border:0!important}';
+        if (st.textContent !== want || forceResize) {
+          st.textContent = want;
+          w.dispatchEvent(new Event('resize'));
+        }
+      }
+    });
+    setInterval(() => {
+      apply();
+      const bar = document.querySelector('.fx-bar');
+      if (!bar || bar.dataset.slim) return;
+      bar.dataset.slim = '1';
+      const add = (label, name, run) => {
+        const b = make('button', { innerHTML: label, onclick: run });
+        b.setAttribute('aria-label', name); b.onpointerdown = (e) => e.preventDefault();
+        bar.append(b); return b;
+      };
+      add('≡', 'Change alignment', () => { const a = api(); align = (align + 1) % 4; const v = [1, 2, 0, 3][align]; a?.put_PrAlign?.(v); a?.asc_setCellAlign?.(['left', 'center', 'right', 'justify'][align]); });
+      add('•', 'Bulleted list', () => api()?.put_ListType?.(0, 1));
+      add('A−', 'Smaller text', () => { api()?.FontSizeOut?.(); api()?.asc_decreaseFontSize?.(); });
+      add('A+', 'Larger text', () => { api()?.FontSizeIn?.(); api()?.asc_increaseFontSize?.(); });
+      add('⋯', 'Show all tools', () => { ribbon = !ribbon; apply(true); });
+    }, 600);
+    // Double tap zooms only the page, sheet or slide; toolbars stay the same size.
+    let big = false, last = 0;
+    const hooked = new WeakSet();
+    const hook = (w) => {
+      try {
+        const d = w.document;
+        if (!hooked.has(d)) {
+          hooked.add(d);
+          d.addEventListener('touchend', (e) => {
+            if (!e.target.closest?.('#id_viewer_overlay,#id_target_cursor,#area_id,#ws-canvas-graphic-overlay')) return;
+            const now = Date.now();
+            if (now - last < 350) {
+              const a = w.Asc?.editor || w.editor; big = !big;
+              if (a?.asc_setZoom) a.asc_setZoom(big ? 1.75 : 1);
+              else if (big) a?.zoom?.(180);
+              else (a?.zoomFitToWidth || a?.zoomFitToPage)?.call(a);
+              last = 0;
+            } else last = now;
+          }, { capture: true, passive: true });
+        }
+        d.querySelectorAll('iframe').forEach((f) => hook(f.contentWindow));
+      } catch {}
+    };
+    setInterval(() => hook(window), 800);
+    return;
+  }
+
+  // Home: one centred navigation bar with + inside it.
+  css(`#folio .fab,#folio .cam{display:none!important}
+  #folio nav{left:50%!important;transform:translateX(-50%);width:max-content}
+  #folio nav .fx-plus{color:var(--nav-inactive-fg,var(--fg,#fff))!important;font:300 30px system-ui;width:54px;height:54px}
+  #folio .dial{right:auto!important;left:50%;transform:translateX(-50%);align-items:stretch!important}
+  .rec-row{touch-action:pan-y;transition:transform .2s}.rec-row.pinned{outline:2px solid var(--accent,#8b7cff)}`);
+  const read = () => { try { return JSON.parse(localStorage.getItem('folio_pins')) || []; } catch { return []; } };
+  const title = (row) => row.querySelector('b')?.textContent || '';
+  const forget = (name) => ['document-history', 'folio-pdfs'].forEach((dbName) => {
+    const req = indexedDB.open(dbName);
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onsuccess = () => {
+      const db = req.result, store = dbName === 'folio-pdfs' ? 'files' : 'docs';
+      if (!db.objectStoreNames.contains(store)) return db.close();
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; if (c.value.title === name) c.delete(); c.continue(); };
+      tx.oncomplete = () => db.close();
+    };
+  });
+  const sort = () => {
+    const pins = read();
+    const rows = [...document.querySelectorAll('#folio .rec-row')];
+    rows.forEach((r) => r.classList.toggle('pinned', pins.includes(title(r))));
+    rows.filter((r) => pins.includes(title(r))).reverse().forEach((r) => r.parentNode.prepend(r));
+  };
+  const togglePin = (name) => {
+    const pins = read();
+    try { localStorage.setItem('folio_pins', JSON.stringify(pins.includes(name) ? pins.filter((p) => p !== name) : [...pins, name])); } catch {}
+    sort();
+  };
+  const openRowSheet = (row) => {
+    const api = window.__folioSheet;
+    if (!api) return;
+    const name = title(row);
+    const isPinned = read().includes(name);
+    let stillDown = true;
+    let guardUntil = 0;
+    const lift = () => { stillDown = false; guardUntil = Date.now() + 260; };
+    addEventListener('touchend', lift, { once: true, capture: true });
+    addEventListener('touchcancel', lift, { once: true, capture: true });
+    const pinBtn = api.el('button', {
+      className: 'pri',
+      textContent: isPinned ? 'Unpin' : 'Pin',
+      onclick: () => { togglePin(name); api.close(); },
+    });
+    const remBtn = api.el('button', {
+      className: 'danger',
+      textContent: 'Remove from Recent',
+      onclick: () => { forget(name); row.remove(); api.close(); },
+    });
+    const cancelBtn = api.el('button', {
+      textContent: 'Cancel',
+      onclick: api.close,
+    });
+    api.show('recent-action',
+      api.el('b', { textContent: name, style: 'word-break:break-word' }),
+      api.el('p', { className: 'sub', textContent: isPinned ? 'Pinned to top of Recent' : 'Recent document' }),
+      api.el('div', { className: 'act-col' }, pinBtn, remBtn, cancelBtn),
+    );
+    api.setOnScrim(() => { if (!stillDown && Date.now() >= guardUntil) api.close(); });
+  };
+  let from, held, skip = false;
+  addEventListener('touchstart', (e) => {
+    const row = e.target.closest?.('#folio .rec-row');
+    if (!row) return;
+    skip = false;
+    from = { row, x: e.touches[0].clientX, y: e.touches[0].clientY };
+    held = setTimeout(() => {
+      skip = true; from = null;
+      openRowSheet(row);
+    }, 600);
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!from) return;
+    const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(held);
+    if (Math.abs(dx) > Math.abs(dy)) { from.row.style.transform = `translateX(${dx}px)`; e.stopPropagation(); }
+  }, { capture: true, passive: true });
+  addEventListener('touchend', (e) => {
+    clearTimeout(held);
+    if (!from) return;
+    const { row, x } = from, dx = e.changedTouches[0].clientX - x; from = null;
+    row.style.transform = '';
+    if (Math.abs(dx) < 90) return;
+    skip = true; e.stopPropagation();
+    if (dx < 0) { forget(title(row)); row.remove(); } else togglePin(title(row));
+  }, true);
+  addEventListener('click', (e) => { if (skip && e.target.closest?.('.rec-row')) { e.preventDefault(); e.stopPropagation(); skip = false; } }, true);
+  setInterval(() => {
+    const nav = document.querySelector('#folio nav'), fab = document.querySelector('#folio .fab');
+    if (nav && fab && !nav.querySelector('.fx-plus')) nav.append(make('button', { className: 'fx-plus', textContent: '+', ariaLabel: 'Create or open', onclick: (e) => { e.stopPropagation(); fab.click(); } }));
+    const first = document.querySelector('#folio .fx-list');
+    if (first && !first.dataset.watched) { first.dataset.watched = '1'; new MutationObserver((m, o) => { o.disconnect(); sort(); o.observe(first, { childList: true }); }).observe(first, { childList: true }); sort(); }
+  }, 500);
+});

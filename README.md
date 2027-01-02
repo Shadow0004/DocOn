@@ -4,11 +4,11 @@ Private, offline-first Android office suite for Word (DOCX), Excel (XLSX), Power
 
 ## Key Features
 - **Offline Document Editing**: Create and edit DOCX, XLSX, PPTX, and CSV files locally via `ranuts/document` (based on ONLYOFFICE), with local **Save** (IndexedDB + Android storage), separate-file **Save As** / PDF export via per-format URI tracking (`ACTION_CREATE_DOCUMENT`), and Excel cell commit + silent 20s / background auto-recovery into Recent.
-- **Unified Zoomed-Out Ribbon Layout**: Word, Excel, PowerPoint, and PDF viewer share a unified portrait layout (`width=720` with locked viewport scaling) so ribbon tools and the `File` menu remain crisp, with keyboard-safe `⋮ More` menu handling (automatically dismissing the keyboard before opening the menu) and automatic Fit-to-Width in Word.
-- **Mobile Type Box (Manual / Automatic)**: Choose **Manual** (default) or **Automatic** Type box opening in Settings. Includes a unified theme-aware `#fx-type` box for Word and PowerPoint (**B / I / U**, font size controls, font family selector, **Done** / tap-outside commit, and picture insertion) and an Excel 3×4 mini-grid `#fx-grid` box with formula-bar mode, syntax hints, 52+ formula auto-suggestions, tap/drag range picking (`A1:A100`), automatic closing parentheses, and auto-hide when menus open.
-- **PDF Viewing & Recent History**: Open PDFs from `+ → Read PDF` in the zoomable viewer with the most recent 10 PDFs logged automatically into **Recent** (newest first, with size and format badge), alongside fast native `PdfRenderer` support and automatic toolbar hiding on PDFs and File menus.
+- **Slim Docked Toolbar & Unified Zoomed-Out Layout**: Word, Excel, PowerPoint, and PDF viewer use a Google Docs–style slim docked bottom toolbar with alignment, lists, text sizing, and `⋯` to expand/collapse the full ribbon (reclaiming vertical canvas space cleanly when collapsed), locked portrait scaling (`width=720`), double-tap workspace zoom, keyboard-safe `⋮ More` menu dismissal, and automatic Fit-to-Width in Word.
+- **Mobile Type Box & Scrollable Excel Grid**: Choose **Manual** (default) or **Automatic** Type box opening in Settings. Includes a unified theme-aware `#fx-type` box for Word and PowerPoint (**B / I / U**, font size controls, font family selector, **Done** / tap-outside commit, and picture insertion) and a scrollable `A1+` Excel `#fx-grid` box with formula-bar mode, syntax hints, 52+ formula auto-suggestions, tap/drag range picking (`A1:A100`), automatic closing parentheses, and auto-hide when menus open.
+- **PDF Viewing & Recent Gestures**: Open PDFs from `+ → Read PDF` in the zoomable viewer with the most recent 10 PDFs logged automatically into **Recent** (newest first, with size and format badge). Swipe right on any Recent item to pin/unpin, swipe left to remove, or long-press for a Material You action sheet.
 - **Scan to PDF**: Capture multi-page scans with Google ML Kit Document Scanner (requires Google Play services and a one-time on-device model download).
-- **Home, Full-Page Swipe & Sliding-Pill Controls**: Material You bento home screen with an offline Quote of the Day (with 5-tap / long-press easter egg), full-viewport swipe navigation between **Home** and **Recent**, enlarged ALL-CAPS nav pill (`HOME` | `RECENT`), deduplicated Recent entries with timestamps and file sizes, and sliding-pill selectors in Settings for **Appearance** (**System**, **Light**, **Dark**, **Dynamic** Monet) and **Type box opening**.
+- **Centered Bottom Nav & Touch-Scrubbing Pills**: Material You bento home screen with an offline Quote of the Day (with 5-tap / long-press easter egg), full-viewport swipe between **Home** and **Recent**, centered nav bar with integrated `+` creation menu, and touch-scrubbable sliding pills in Settings for **Appearance** (**System**, **Light**, **Dark**, **Dynamic** Monet) and **Type box opening**.
 - **Fast Offline Startup & In-App Updater**: Skips the 15-second offline Service Worker controller wait on local assets, caches static WASM/JS bundles cleanly while keeping APK size trimmed, displays live `ConnectivityManager` Online/Offline status, and supports GitHub Releases update checks with in-app APK installation.
 
 ## Privacy & Permissions
@@ -26,7 +26,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 
 ## Version & Branches
-- Current version: **v0.5.0**
+- Current version: **v0.5.1**
 - `main`: FolioOffice Android suite
 - `tauri-superdoc`: Folio Write (Word-only Tauri v2 + SuperDoc editor)
 
